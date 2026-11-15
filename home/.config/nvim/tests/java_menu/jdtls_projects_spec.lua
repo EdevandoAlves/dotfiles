@@ -1,6 +1,8 @@
 -- B4 (real): dois projetos com o mesmo basename em paths distintos, cada um
 -- com workspace JDTLS exclusivo; D (reabrir preserva identidade) e E (dois
--- projetos simultâneos). Ao final, Attach JVM real via nvim-dap + java-debug (H).
+-- projetos simultâneos). 6B.4A: Replace Import e Generate Constructor reais
+-- com 2 clientes, e bloqueio de ambiguidade. Ao final, Attach JVM real via
+-- nvim-dap + java-debug (H).
 --
 -- Run:
 --   nvim --headless -u NONE \
@@ -8,6 +10,7 @@
 --     -c "set rtp+=/home/vz/.local/share/nvim/lazy/nvim-jdtls" \
 --     -c "set rtp+=/home/vz/.local/share/nvim/lazy/nvim-lspconfig" \
 --     -c "set rtp+=/home/vz/.local/share/nvim/lazy/nvim-dap" \
+--     -c "set rtp+=/home/vz/.local/share/nvim/lazy/jc.nvim" \
 --     -c "luafile tests/java_menu/jdtls_projects_spec.lua" -c qa
 
 local lsp = require("java_menu.lsp")
@@ -131,7 +134,172 @@ assert(project.client_workspace_dir(client_b) == wdir_b, "cliente B usa outro wo
 assert(client_b.id ~= client_a.id, "clientes A/B deveriam ser distintos")
 assert(lsp.client(vim.fn.bufnr(main_a)).id == client_a.id, "buffer do projeto A perdeu o cliente certo")
 
--- H (real). Attach JVM via nvim-dap + java-debug, sem regressão
+-- ---------- 6B.4A: compat jc com clientes reais ----------
+
+local ui = require("java_menu.ui")
+local imports = require("java_menu.imports")
+local compat_notices = {}
+ui.notify = function(msg, _)
+  compat_notices[#compat_notices + 1] = tostring(msg)
+end
+
+local function compat_has(text)
+  for _, notice in ipairs(compat_notices) do
+    if notice:find(text, 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
+-- bloqueio de ambiguidade: operação do jc com cliente global e 2 projetos
+vim.cmd("edit " .. vim.fn.fnameescape(main_a))
+vim.bo.filetype = "java"
+local imports_menu_cb
+ui.menu = function(_, _, on_choice)
+  imports_menu_cb = on_choice
+end
+imports.imports()
+imports_menu_cb({ key = "organize_smart", label = "Organize Imports (smart)" })
+assert(
+  compat_has("indisponível com 2 projetos"),
+  "bloqueio de ambiguidade não ocorreu: " .. table.concat(compat_notices, "; ")
+)
+-- o mesmo guard protege o Generate (runner de generate.lua)
+assert(lsp.jc_global_reason("Generate") ~= nil, "guard do Generate ausente com 2 clientes")
+
+-- Replace Import REAL com 2 clientes anexados: prova de cliente por buffer
+-- (a chamada workspace/symbol vai para o cliente do buffer do projeto A)
+local user_list = a .. "/src/main/java/com/wsa/Using.java"
+vim.fn.mkdir(vim.fs.dirname(user_list), "p")
+vim.fn.writefile({
+  "package com.wsa;",
+  "",
+  "public class Using {",
+  "    List names;",
+  "}",
+}, user_list)
+vim.cmd("edit " .. vim.fn.fnameescape(user_list))
+vim.bo.filetype = "java"
+-- no Neovim real o handler FileType chama start_or_attach novamente e anexa
+-- o buffer novo; reproduzimos o mesmo caminho aqui
+jdtls.start_or_attach({
+  cmd = { jdtls_bin, "-data", wdir_a },
+  root_dir = a,
+  capabilities = lsp.capabilities(),
+  init_options = { bundles = { debug_jar } },
+})
+assert(
+  fixtures.wait_for(30000, function()
+    return lsp.client(vim.fn.bufnr(user_list)) ~= nil
+  end),
+  "buffer Using.java não anexou ao jdtls"
+)
+vim.api.nvim_win_set_cursor(0, { 4, 4 })
+local pick_labels, pick_choice, pick_chosen
+ui.pick_one = function(items, prompt, on_choice)
+  pick_labels = items
+  pick_choice = prompt
+  for _, item in ipairs(items) do
+    if item:find("java%.util%.List") then
+      pick_chosen = item
+      return on_choice(item)
+    end
+  end
+  pick_chosen = items[1]
+  return on_choice(items[1])
+end
+imports.imports()
+imports_menu_cb({ key = "replace", label = "Replace Import" })
+local using_buf = vim.fn.bufnr(user_list)
+assert(
+  fixtures.wait_for(30000, function()
+    if not (using_buf ~= -1 and vim.api.nvim_buf_is_loaded(using_buf)) then
+      return false
+    end
+    local text = table.concat(vim.api.nvim_buf_get_lines(using_buf, 0, -1, false), "\n")
+    return text:find("import java.util.List;", 1, true) ~= nil
+  end),
+  "Replace Import real não inseriu o import (labels: "
+    .. vim.inspect(pick_labels)
+    .. ", escolhido: "
+    .. tostring(pick_chosen)
+    .. "; buffer: "
+    .. vim.inspect(using_buf ~= -1 and vim.api.nvim_buf_get_lines(using_buf, 0, -1, false) or "sem buffer")
+    .. "; notices: "
+    .. table.concat(compat_notices, "; ")
+    .. ")"
+)
+assert(vim.bo[using_buf].modified, "Replace Import deveria deixar o buffer pendente (sem salvar)")
+
+-- Generate Constructor REAL (jc.jdtls.generate_constructor). O caminho do jc
+-- resolve o cliente globalmente, então — como na produção (guard em
+-- generate.lua) — o cenário suportado é cliente único: encerramos o cliente B.
+client_b:stop()
+if not fixtures.wait_for(60000, function()
+  return #vim.lsp.get_clients({ name = "jdtls" }) == 1
+end) then
+  -- jdtls pode não responder ao shutdown no headless: kill forçado
+  pcall(vim.lsp.stop_client, client_b.id, true)
+  assert(
+    fixtures.wait_for(30000, function()
+      return #vim.lsp.get_clients({ name = "jdtls" }) == 1
+    end),
+    "cliente B não encerrou nem com kill forçado"
+  )
+end
+assert(lsp.jc_global_reason("Generate") == nil, "guard deveria liberar com cliente único")
+local fielded = a .. "/src/main/java/com/wsa/Fielded.java"
+vim.fn.writefile({
+  "package com.wsa;",
+  "",
+  "public class Fielded {",
+  "    private String name;",
+  "}",
+}, fielded)
+vim.cmd("edit " .. vim.fn.fnameescape(fielded))
+vim.bo.filetype = "java"
+jdtls.start_or_attach({
+  cmd = { jdtls_bin, "-data", wdir_a },
+  root_dir = a,
+  capabilities = lsp.capabilities(),
+  init_options = { bundles = { debug_jar } },
+})
+assert(
+  fixtures.wait_for(30000, function()
+    return lsp.client(vim.fn.bufnr(fielded)) ~= nil
+  end),
+  "buffer Fielded.java não anexou ao jdtls"
+)
+vim.api.nvim_win_set_cursor(0, { 4, 4 })
+-- o jdtls precisa ter analisado o arquivo novo; tenta até o construtor surgir.
+-- Caminho canônico do JCgenerateConstructorDefault: status → default.
+vim.wait(3000)
+local jc_notices = {}
+vim.notify = function(msg, _)
+  jc_notices[#jc_notices + 1] = tostring(msg)
+end
+local fielded_buf = vim.fn.bufnr(fielded)
+local inserted = false
+for _ = 1, 4 do
+  require("jc.jdtls").generate_constructor(nil, nil, { default = true })
+  if
+    fixtures.wait_for(20000, function()
+      if not (fielded_buf ~= -1 and vim.api.nvim_buf_is_loaded(fielded_buf)) then
+        return false
+      end
+      local text = table.concat(vim.api.nvim_buf_get_lines(fielded_buf, 0, -1, false), "\n")
+      return text:find("public Fielded()", 1, true) ~= nil
+    end)
+  then
+    inserted = true
+    break
+  end
+end
+assert(inserted, "Generate Constructor real não inseriu o construtor; jc avisou: " .. table.concat(jc_notices, "; "))
+
+-- ---------- DAP attach real (H) ----------
+
 local dap_ok, dap = pcall(require, "dap")
 assert(dap_ok, "nvim-dap indisponível para o teste de Attach")
 jdtls.setup_dap({})

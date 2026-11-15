@@ -6,6 +6,7 @@
 local ui = require("java_menu.ui")
 local project = require("java_menu.project")
 local lsp = require("java_menu.lsp")
+local jca = require("java_menu.jc")
 
 local M = {}
 
@@ -70,22 +71,31 @@ local function run_nearest()
   end
 
   if counterpart and vim.fn.filereadable(counterpart) == 0 and jc then
-    local production = type(jc._nothing_to_run) == "function" and jc._nothing_to_run(path)
-    local package_tests = type(jc._package_tests) == "function" and jc._package_tests(path) or {}
-    if production and #package_tests > 0 then
-      local labels, by_label = {}, {}
-      for _, file in ipairs(package_tests) do
-        local label = test_fqn(file)
-        labels[#labels + 1] = label
-        by_label[label] = file
+    local api, api_err = jca.test_discovery_api()
+    if api then
+      local nothing, nothing_err = api.nothing_to_run(path)
+      local package_tests, package_err = api.package_tests(path)
+      if nothing_err or package_err then
+        ui.notify(nothing_err or package_err, vim.log.levels.WARN)
       end
-      ui.pick_one(labels, "Java: Tests — sem teste pareado (rodar do package)", function(choice)
-        local file = by_label[choice]
-        if file then
-          run_file(file)
+      if nothing and package_tests and #package_tests > 0 then
+        local labels, by_label = {}, {}
+        for _, file in ipairs(package_tests) do
+          local label = test_fqn(file)
+          labels[#labels + 1] = label
+          by_label[label] = file
         end
-      end)
-      return
+        ui.pick_one(labels, "Java: Tests — sem teste pareado (rodar do package)", function(choice)
+          local file = by_label[choice]
+          if file then
+            run_file(file)
+          end
+        end)
+        return
+      end
+    elseif api_err then
+      -- versão do jc sem as internas de descoberta: segue para run_at_cursor
+      ui.notify(api_err, vim.log.levels.WARN)
     end
   end
 

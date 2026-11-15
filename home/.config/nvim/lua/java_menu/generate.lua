@@ -10,6 +10,7 @@
 
 local ui = require("java_menu.ui")
 local lsp = require("java_menu.lsp")
+local jca = require("java_menu.jc")
 
 local M = {}
 
@@ -551,7 +552,7 @@ local function operations(state)
       -- diagnósticos chegam em ondas: só marcamos "nada pendente" quando o
       -- jdtls está ocioso; caso contrário deixamos tentar (o jc avisa se não
       -- houver nada a implementar)
-      enabled = can and (abstract_state(state.bufnr) ~= "none" or require("jc.lsp").jdtls_busy()),
+      enabled = can and (abstract_state(state.bufnr) ~= "none" or jca.jdtls_busy()),
       reason = can and "nenhum método abstrato pendente" or reason("indisponível"),
     },
   }

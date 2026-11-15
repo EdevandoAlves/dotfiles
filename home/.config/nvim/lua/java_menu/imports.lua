@@ -8,6 +8,7 @@
 
 local ui = require("java_menu.ui")
 local lsp = require("java_menu.lsp")
+local jca = require("java_menu.jc")
 
 local M = {}
 
@@ -18,24 +19,25 @@ local function cursor_on_type()
   return word ~= "" and word:match("^%u[%w_$]*$") ~= nil
 end
 
----Replace Import com o seletor central, reutilizando a busca/filtro/importação
----do jc (`_filter_type_symbols`, `_prioritize_types`, `_set_import`,
----`_remember_regular`). Se a API interna mudar, cai no fluxo nativo do jc.
+---Replace Import com o seletor central, reutilizando as internas do jc
+---(via adaptador, com contrato validado). Se a versão do jc não expõe mais
+---essas internas, cai no fluxo nativo do jc (JCimportsReplace) sob o guard
+---de cliente global da 6B.1; com o cliente correto por buffer usa o caminho
+---direto, sem passar pela resolução global.
 ---@param bufnr number
 local function replace_import(bufnr)
-  local jc = require("jc.jdtls")
-  if
-    type(jc._filter_type_symbols) ~= "function"
-    or type(jc._prioritize_types) ~= "function"
-    or type(jc._set_import) ~= "function"
-    or type(jc._remember_regular) ~= "function"
-  then
+  local parts, parts_err = jca.replace_import_api()
+  if not parts then
+    ui.notify(parts_err, vim.log.levels.WARN)
+    if parts_err:find("indisponível", 1, true) then
+      return -- jc ausente/incompatível por inteiro: sem fallback possível
+    end
     local guard = lsp.jc_global_reason("Replace Import (fallback jc)")
     if guard then
       ui.notify(guard, vim.log.levels.WARN)
       return
     end
-    return jc.replace_import()
+    return require("jc.jdtls").replace_import()
   end
 
   local name = vim.fn.expand("<cword>")
@@ -60,12 +62,20 @@ local function replace_import(bufnr)
         ui.notify("não consegui buscar tipos para " .. name, vim.log.levels.WARN)
         return
       end
-      local fqns = jc._filter_type_symbols(result, name, true)
+      local fqns, filter_err = parts.filter_type_symbols(result, name)
+      if not fqns then
+        ui.notify(filter_err, vim.log.levels.ERROR)
+        return
+      end
       if #fqns == 0 then
         ui.notify("nenhum tipo importável chamado " .. name, vim.log.levels.WARN)
         return
       end
-      fqns = jc._prioritize_types(fqns, bufnr)
+      fqns, filter_err = parts.prioritize_types(fqns, bufnr)
+      if not fqns then
+        ui.notify(filter_err, vim.log.levels.ERROR)
+        return
+      end
       ui.pick_one(fqns, "Java: Imports — importar " .. name .. " de", function(choice)
         if not choice then
           return
@@ -77,8 +87,15 @@ local function replace_import(bufnr)
           ui.notify("o buffer mudou desde a busca — refaça o Replace Import", vim.log.levels.WARN)
           return
         end
-        jc._set_import(bufnr, name, choice)
-        jc._remember_regular(name, choice)
+        local ok, set_err = parts.set_import(bufnr, name, choice)
+        if not ok then
+          ui.notify(set_err, vim.log.levels.ERROR)
+          return
+        end
+        local remembered, remember_err = parts.remember_regular(name, choice)
+        if not remembered then
+          ui.notify(remember_err, vim.log.levels.WARN)
+        end
       end)
     end)
   end)
@@ -86,7 +103,12 @@ end
 
 ---Seletor central do preset de ordenação (equivalente ao JCimportsStyle).
 local function pick_style(bufnr)
-  local style = require("jc.import_style")
+  local style, style_err = jca.import_style()
+  if not style then
+    ui.notify(style_err, vim.log.levels.ERROR)
+    return
+  end
+
   local current = style.load()
   local no_wildcards = style.no_wildcards()
 
@@ -111,14 +133,20 @@ local function pick_style(bufnr)
     if not ui.same_buffer(bufnr) then
       return
     end
-    if name == NO_WILDCARDS then
-      if not current then
-        ui.notify("escolha um estilo antes do toggle de wildcards", vim.log.levels.WARN)
-        return
+    local ok, save_err = pcall(function()
+      if name == NO_WILDCARDS then
+        if not current then
+          ui.notify("escolha um estilo antes do toggle de wildcards", vim.log.levels.WARN)
+          return
+        end
+        style.save(current, not no_wildcards)
+      else
+        style.save(name, no_wildcards)
       end
-      style.save(current, not no_wildcards)
-    else
-      style.save(name, no_wildcards)
+    end)
+    if not ok then
+      ui.notify(tostring(save_err), vim.log.levels.ERROR)
+      return
     end
     -- mesmo pós-passo do jc: reorganiza o buffer com o novo preset
     require("jc.jdtls").organize_imports(bufnr, false)

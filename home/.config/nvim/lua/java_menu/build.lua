@@ -6,6 +6,7 @@
 local ui = require("java_menu.ui")
 local project = require("java_menu.project")
 local lsp = require("java_menu.lsp")
+local jca = require("java_menu.jc")
 
 local M = {}
 
@@ -450,7 +451,10 @@ local function run_build(tool, root, module, args, label)
   vim.list_extend(cmd, scoped)
   last_builds[root] = table.concat(scoped, " ")
   -- mesmo estado do :JCbuildLast do jc (string de argumentos por projeto)
-  require("jc.settings").write_project("build-last", table.concat(scoped, " "))
+  local ok, err = jca.write_build_last(table.concat(scoped, " "))
+  if not ok then
+    ui.notify(err, vim.log.levels.WARN)
+  end
   start(label or args[1], cmd, root, root)
 end
 
@@ -583,7 +587,11 @@ local function do_repeat(root, bufnr, tool)
   -- sem ele, cai no build-last do jc (chaveado pelo projeto do cwd)
   local last = last_builds[root]
   if not last or last == "" then
-    last = require("jc.settings").read_project("build-last")
+    local err
+    last, err = jca.read_build_last()
+    if err then
+      ui.notify(err, vim.log.levels.WARN)
+    end
   end
   if not last or last == "" then
     ui.notify("nenhum build anterior neste projeto", vim.log.levels.WARN)
@@ -757,7 +765,7 @@ function M.build()
       enabled = can_build and (function()
         local last = last_builds[root]
         if not last or last == "" then
-          last = require("jc.settings").read_project("build-last")
+          last = jca.read_build_last()
         end
         return last ~= nil and last ~= ""
       end)(),
