@@ -15,6 +15,9 @@ M.markers = {
 -- arquivos que caracterizam um módulo (o settings.* só existe na raiz)
 M.build_files = { "pom.xml", "build.gradle", "build.gradle.kts" }
 
+---Forward declaration: definida na seção de módulos (M3) abaixo.
+local topmost_aggregator
+
 local function isfile(path)
   return vim.fn.filereadable(path) == 1
 end
@@ -98,7 +101,10 @@ function M.root(buf)
       if has_any(parent, M.markers) and declares_module(parent, vim.fs.basename(dir)) then
         dir = parent -- agrega; o source root preferido é resolvido depois
       else
-        return found
+        -- M3: um agregador mais acima pode declarar este módulo com caminho
+        -- aninhado (<module>libraries/core</module> / :libraries:core)
+        local ancestor = topmost_aggregator(dir)
+        return ancestor or found
       end
     else
       local parent = vim.fs.dirname(dir)
@@ -117,27 +123,269 @@ function M.is_java_project(buf)
   return M.root(buf) ~= nil
 end
 
----Módulos do projeto: a raiz mais os subdiretórios diretos com arquivo de build.
+-- ---------- módulos (M3: agregadores com módulos aninhados) ----------
+
+---Caminho canônico (realpath + normalizado) ou nil quando não existe.
+local function canonical(path)
+  local real = vim.uv.fs_realpath(path)
+  return real and vim.fs.normalize(real) or nil
+end
+
+---`path` está dentro da subárvore de `parent` (ambos canônicos)?
+local function subtree(parent, path)
+  return parent == path or path:sub(1, #parent + 1) == parent .. "/"
+end
+
+---Declarações `<module>` das seções `<modules>` de um POM (agregação Maven).
+---Herança (`<parent>`) não é agregação e não é considerada aqui.
+---Os caminhos devolvidos são relativos ao diretório do POM que declara.
+---@param pom string
+---@return string[]
+local function pom_module_decls(pom)
+  local text = table.concat(vim.fn.readfile(pom), "\n")
+  local decls = {}
+  for block in text:gmatch("<modules>(.-)</modules>") do
+    for mod in block:gmatch("<module%s*>([^<]+)</module>") do
+      mod = vim.trim(mod):gsub("/+$", "")
+      if mod ~= "" then
+        decls[#decls + 1] = mod
+      end
+    end
+  end
+  return decls
+end
+
+---Módulos Maven declarados recursivamente a partir do agregador `root`.
+---Cada caminho é resolvido relativo ao POM que o declara, depois canonizado;
+---módulos fora da subárvore do agregador, symlinks para fora, ciclos,
+---duplicados e pastas com pom.xml não declaradas ficam de fora.
+---@param root string raiz canônica do agregador
+---@param seen table<string, boolean> canônicos já visitados
+---@param depth integer
+---@return string[]
+local function maven_modules(root, seen, depth)
+  depth = depth or 0
+  if depth >= 16 then
+    return {}
+  end
+  local out = {}
+  for _, decl in ipairs(pom_module_decls(root .. "/pom.xml")) do
+    local candidate = decl:sub(1, 1) == "/" and decl or (root .. "/" .. decl)
+    local dir = canonical(candidate)
+    if dir and dir ~= root and subtree(root, dir) and not seen[dir] then
+      seen[dir] = true
+      if isfile(dir .. "/pom.xml") then
+        out[#out + 1] = dir
+        vim.list_extend(out, maven_modules(dir, seen, depth + 1))
+      end
+    end
+  end
+  return out
+end
+
+---Strings literais ('...' ou "...") de um trecho de script Gradle.
+local function quoted_strings(text)
+  local out = {}
+  for _, val in text:gmatch("(['\"])([^'\"]*)(['\"])") do
+    out[#out + 1] = val
+  end
+  return out
+end
+
+---Normaliza um caminho lógico Gradle (`:services:api`, `services:api`)
+---para `services/api`. Devolve nil quando não é uma declaração simples
+---(interpolação `$`, caracteres inesperados).
+---@param logical string
+---@return string|nil rel, string|nil reason
+local function normalize_gradle_logical(logical)
+  if logical:find("$", 1, true) then
+    return nil, "interpolação não avaliada: " .. logical
+  end
+  local rel = vim.trim(logical):gsub("^:+", ""):gsub(":+$", "")
+  if rel == "" then
+    return nil
+  end
+  if not rel:match("^[%w%-%_%.%:/]+$") then
+    return nil, "declaração não simples: " .. logical
+  end
+  return (rel:gsub(":", "/"))
+end
+
+---Módulos Gradle declarados estaticamente em settings.gradle(.kts).
+---O script NÃO é avaliado: só includes e projectDir com literais.
+---Com declaração dinâmica, devolve o que dá para interpretar e uma nota
+---de descoberta parcial (integração futura: ferramentas oficiais do Gradle).
+---@param root string raiz canônica
+---@return string[] dirs, string|nil note, table<string,string> logical_by_dir
+local function gradle_modules(root)
+  local settings = root .. "/settings.gradle"
+  local kts = root .. "/settings.gradle.kts"
+  local path = isfile(settings) and settings or (isfile(kts) and kts or nil)
+  if not path then
+    return {}, nil, {}
+  end
+
+  local text = table.concat(vim.fn.readfile(path), "\n"):gsub("/%*.-%*/", " ")
+  local order, seen_rel = {}, {}
+  local explicit_dirs = {}
+  local notes = {}
+
+  local function add_logical(raw)
+    local rel, reason = normalize_gradle_logical(raw)
+    if reason then
+      notes[#notes + 1] = reason
+    end
+    if rel and not seen_rel[rel] then
+      seen_rel[rel] = true
+      order[#order + 1] = rel
+    end
+    return rel
+  end
+
+  for line in text:gmatch("[^\r\n]+") do
+    local code = vim.trim((line:match("^(.-)//") or line))
+    local args_part = code:match("^include%s*%((.*)%)%s*$") or code:match("^include%s+(.+)$")
+    if args_part then
+      -- texto fora das strings literais indica concatenação/variável: o
+      -- literal sozinho não é uma declaração completa, então não inventa módulo
+      local leftover = args_part:gsub("['\"][^'\"]*['\"]", " ")
+      if leftover:find("[%w_%$]") then
+        notes[#notes + 1] = "include dinâmico não interpretado"
+      else
+        for _, val in ipairs(quoted_strings(args_part)) do
+          add_logical(val)
+        end
+      end
+    end
+
+    -- projectDir estático: project(":nome").projectDir = file("dir/relativo")
+    local logical, dir_val =
+      code:match("project%s*%(%s*['\"]([^'\"]+)['\"]%s*%)%s*%.projectDir%s*=%s*file%s*%(%s*['\"]([^'\"]+)['\"]%s*%)")
+    if logical and dir_val then
+      if dir_val:find("$", 1, true) then
+        -- sem o dir físico não há mapeamento seguro: não inventa módulo
+        notes[#notes + 1] = "projectDir com interpolação não avaliada: " .. dir_val
+      else
+        local rel = add_logical(logical)
+        if rel then
+          explicit_dirs[rel] = dir_val:sub(1, 1) == "/" and dir_val or (root .. "/" .. dir_val)
+        end
+      end
+    end
+  end
+
+  local dirs, seen_dir, logical_by_dir = {}, {}, {}
+  for _, rel in ipairs(order) do
+    local candidate = explicit_dirs[rel] or (root .. "/" .. rel)
+    local dir = canonical(candidate)
+    if dir and isdir(dir) and subtree(root, dir) and not seen_dir[dir] then
+      seen_dir[dir] = true
+      dirs[#dirs + 1] = dir
+      logical_by_dir[dir] = ":" .. (rel:gsub("/", ":"))
+    elseif dir and not subtree(root, dir) then
+      notes[#notes + 1] = "projectDir/include fora do agregador: " .. rel
+    end
+  end
+  table.sort(dirs)
+
+  local note
+  if #notes > 0 then
+    note = ("descoberta parcial de módulos Gradle (%s) — integração futura com ferramentas oficiais do Gradle"):format(
+      table.concat(notes, "; ")
+    )
+  end
+  return dirs, note, logical_by_dir
+end
+
+---Agregador mais acima cujo reactor declara `dir` como módulo (direta ou
+---transitivamente). Necessário para caminhos aninhados declarados com o
+---caminho completo a partir do topo (<module>libraries/core</module>).
+---@param dir string
+---@return string|nil
+function topmost_aggregator(dir)
+  local target = canonical(dir)
+  if not target then
+    return nil
+  end
+  local top, depth = nil, 0
+  local cur = vim.fs.dirname(target)
+  while cur and #cur > 3 and depth < 16 do
+    depth = depth + 1
+    local declared
+    if isfile(cur .. "/pom.xml") then
+      declared = maven_modules(cur, {})
+    elseif isfile(cur .. "/settings.gradle") or isfile(cur .. "/settings.gradle.kts") then
+      declared = gradle_modules(cur)
+    end
+    if declared then
+      for _, mod in ipairs(declared) do
+        if mod == target then
+          top = cur
+          break
+        end
+      end
+    end
+    cur = vim.fs.dirname(cur)
+  end
+  return top
+end
+
+---Módulos do projeto: a raiz mais os módulos declarados no build
+---(Maven: <modules> dos agregadores, recursivo; Gradle: includes estáticos
+---do settings.gradle(.kts)). Sem declarações: só a raiz (single-module).
+---Pastas com pom.xml não declaradas não são módulos do reactor.
 ---@param root string
 ---@return string[]
 local function modules(root)
+  root = canonical(root) or root
   local list = { root }
-  local ok, iter = pcall(vim.fs.dir, root)
-  if ok then
-    for name, kind in iter do
-      if kind == "directory" and has_any(root .. "/" .. name, M.build_files) then
-        list[#list + 1] = root .. "/" .. name
-      end
-    end
+  if isfile(root .. "/pom.xml") then
+    vim.list_extend(list, maven_modules(root, { [root] = true }, 0))
+  else
+    local declared = gradle_modules(root)
+    vim.list_extend(list, declared)
   end
   return list
 end
 
----Módulos do projeto (raiz + submódulos com arquivo de build).
+---Módulos do projeto (raiz + submódulos declarados, recursivo).
 ---@param root string
 ---@return string[]
 function M.modules(root)
   return modules(root)
+end
+
+---Limitação da descoberta de módulos (nil quando a descoberta é completa).
+---Hoje só ocorre com Gradle dinâmico (o script não é avaliado).
+---@param root string
+---@return string|nil note
+function M.discovery_limitation(root)
+  root = canonical(root) or root
+  if isfile(root .. "/pom.xml") then
+    return nil
+  end
+  local _, note = gradle_modules(root)
+  return note
+end
+
+---Caminho lógico Gradle do módulo (`:services:api`), para tarefas
+---(`:services:api:build`). Com projectDir estático, o lógico vem do settings
+---(`:custom` mesmo com dir físico `libs/custom-dir`). Fallback: relativo.
+---@param root string
+---@param dir string
+---@return string
+function M.gradle_path(root, dir)
+  root = canonical(root) or root
+  dir = canonical(dir) or dir
+  local _, _, logical_by_dir = gradle_modules(root)
+  if logical_by_dir[dir] then
+    return logical_by_dir[dir]
+  end
+  local rel = vim.fs.relpath(root, dir)
+  if rel and rel ~= "." and not rel:match("^%.%.") then
+    return ":" .. (rel:gsub("/", ":"))
+  end
+  return ":" .. vim.fs.basename(dir)
 end
 
 ---Source roots existentes (src/main/java, src/test/java) de cada módulo.

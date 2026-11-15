@@ -24,10 +24,17 @@ local state = {
   kind = nil,
   cmd = nil,
   cwd = nil,
+  root = nil, -- projeto de origem do job (B2: isolamento entre projetos)
   running = false,
   status = "idle",
   last_output = nil,
+  last_output_root = nil,
 }
+
+---Últimos argumentos de build por projeto (repeat não cruza projetos).
+---jc.settings persiste por nome de projeto do cwd; aqui a chave é a raiz
+---resolvida do buffer, então o repeat nunca executa args de A em B.
+local last_builds = {}
 
 -- ---------- helpers de projeto ----------
 
@@ -274,8 +281,9 @@ local function finish(code)
 end
 
 ---Inicia um processo. `cmd` é uma lista; roda com setsid para poder parar o
----grupo inteiro (evita JVM órfã do spring-boot:run).
-local function start(kind, cmd, cwd)
+---grupo inteiro (evita JVM órfã do spring-boot:run). `root` é o projeto de
+---origem — o menu nunca trata esse processo como do projeto atual.
+local function start(kind, cmd, cwd, root)
   if state.running then
     ui.notify("já existe um processo em execução — pare antes de iniciar outro", vim.log.levels.WARN)
     return
@@ -324,6 +332,8 @@ local function start(kind, cmd, cwd)
   state.kind = kind
   state.cmd = cmd
   state.cwd = cwd
+  state.root = root or cwd
+  state.last_output_root = root or cwd
   state.running = true
   state.status = "running"
 
@@ -332,7 +342,10 @@ local function start(kind, cmd, cwd)
     pcall(vim.api.nvim_set_current_win, prev_win)
   end
 
-  ui.notify(("%s iniciado\n$ %s\nem %s"):format(kind, table.concat(cmd, " "), cwd), vim.log.levels.INFO)
+  ui.notify(
+    ("%s iniciado (projeto %s)\n$ %s\nem %s"):format(kind, vim.fs.basename(state.root), table.concat(cmd, " "), cwd),
+    vim.log.levels.INFO
+  )
 end
 
 ---Mata a árvore de processos iniciada por este job (filhos primeiro).
@@ -352,19 +365,46 @@ local function kill_tree(pid)
   pcall(vim.fn.system, { "kill", "-TERM", tostring(pid) })
 end
 
----Para o processo atual (e só a árvore dele).
-function M.stop()
+---Para o processo atual (e só a árvore dele). Quando o processo pertence a
+---outro projeto, exige escolha explícita do usuário — nunca encerra em
+---silêncio um job de projeto diferente do buffer atual.
+---@param confirmed boolean|nil
+function M.stop(confirmed)
   if not state.running or not state.job then
     ui.notify("nenhum processo Java em execução", vim.log.levels.WARN)
+    return
+  end
+  local current_root = project.root(context_buf())
+  local from_other_project = state.root ~= nil and current_root ~= nil and state.root ~= current_root
+  if from_other_project and not confirmed then
+    local origin = vim.fs.basename(state.root)
+    ui.pick_one(
+      {
+        ("não — manter o processo do projeto %s"):format(origin),
+        ("sim — encerrar o processo do projeto %s"):format(origin),
+      },
+      "Java: Build — processo pertence a outro projeto",
+      function(choice)
+        if choice and choice:find("^sim") then
+          M.stop(true)
+        elseif choice then
+          ui.notify(("processo do projeto %s mantido em execução"):format(origin), vim.log.levels.INFO)
+        end
+      end
+    )
     return
   end
   local pid = vim.fn.jobpid(state.job)
   kill_tree(pid)
   pcall(vim.fn.jobstop, state.job)
-  ui.notify("processo encerrado", vim.log.levels.INFO)
+  ui.notify(
+    from_other_project and ("processo do projeto %s encerrado"):format(vim.fs.basename(state.root))
+      or "processo encerrado",
+    vim.log.levels.INFO
+  )
 end
 
----Mostra a última saída.
+---Mostra a última saída (de qualquer projeto — a origem é identificada no menu).
 function M.show_output()
   local buf = state.last_output
   if not (buf and vim.api.nvim_buf_is_valid(buf)) then
@@ -378,7 +418,9 @@ end
 
 -- ---------- argumentos / comandos ----------
 
----Argumentos de escopo (módulo) para Maven/Gradle.
+---Argumentos de escopo (módulo) para Maven/Gradle. Maven usa o caminho do
+---módulo relativo ao agregador (`-pl services/api -am`); Gradle usa o caminho
+---lógico do projeto (`:services:api:compile`), não o caminho de diretório.
 local function scope_args(tool, root, module, args)
   if not module or module == root then
     return args
@@ -389,13 +431,13 @@ local function scope_args(tool, root, module, args)
     vim.list_extend(scoped, args)
     return scoped
   end
-  local name = vim.fs.basename(module)
+  local logical = project.gradle_path(root, module)
   local scoped = {}
   for _, arg in ipairs(args) do
     if arg:sub(1, 1) == "-" then
       scoped[#scoped + 1] = arg
     else
-      scoped[#scoped + 1] = (":" .. name .. ":" .. arg)
+      scoped[#scoped + 1] = (logical .. ":" .. arg)
     end
   end
   return scoped
@@ -406,9 +448,10 @@ local function run_build(tool, root, module, args, label)
   local scoped = scope_args(tool.tool, root, module, args)
   local cmd = { tool.runner }
   vim.list_extend(cmd, scoped)
+  last_builds[root] = table.concat(scoped, " ")
   -- mesmo estado do :JCbuildLast do jc (string de argumentos por projeto)
   require("jc.settings").write_project("build-last", table.concat(scoped, " "))
-  start(label or args[1], cmd, root)
+  start(label or args[1], cmd, root, root)
 end
 
 ---Classpath runtime + JDK do projeto via jdtls (cliente do buffer de origem).
@@ -536,7 +579,12 @@ local function do_choose_goal(root, bufnr, tool)
 end
 
 local function do_repeat(root, bufnr, tool)
-  local last = require("jc.settings").read_project("build-last")
+  -- prioridade para o registro desta sessão por RAIZ (nunca cruza projetos);
+  -- sem ele, cai no build-last do jc (chaveado pelo projeto do cwd)
+  local last = last_builds[root]
+  if not last or last == "" then
+    last = require("jc.settings").read_project("build-last")
+  end
   if not last or last == "" then
     ui.notify("nenhum build anterior neste projeto", vim.log.levels.WARN)
     return
@@ -545,7 +593,7 @@ local function do_repeat(root, bufnr, tool)
     ui.notify(tool.reason or "ferramenta de build indisponível", vim.log.levels.WARN)
     return
   end
-  start("build", vim.list_extend({ tool.runner }, split_args(last)), root)
+  start("build", vim.list_extend({ tool.runner }, split_args(last)), root, root)
 end
 
 local function run_main(root, bufnr, mains)
@@ -591,7 +639,7 @@ local function run_main(root, bufnr, mains)
         cmd[#cmd + 1] = entry.fqn
         vim.list_extend(cmd, split_args(args))
 
-        start("run_main", cmd, cp.project_root or entry.module or root)
+        start("run_main", cmd, cp.project_root or entry.module or root, root)
       end)
     end)
   end)
@@ -640,7 +688,7 @@ local function run_spring(root, bufnr, spring)
         if vim.trim(args) ~= "" then
           cmd[#cmd + 1] = "-Dspring-boot.run.arguments=" .. vim.trim(args)
         end
-        start("spring", cmd, root)
+        start("spring", cmd, root, root)
       end)
     end)
   end
@@ -675,7 +723,6 @@ function M.build()
   local java = java_bin()
   local can_build = tool ~= nil and tool.runner ~= nil
   local build_reason = (tool and tool.reason) or "nenhuma ferramenta de build encontrada"
-  local last = require("jc.settings").read_project("build-last")
 
   local entries = {
     {
@@ -707,46 +754,62 @@ function M.build()
     {
       key = "repeat",
       label = "Repeat Last",
-      enabled = can_build and last ~= nil and last ~= "",
+      enabled = can_build and (function()
+        local last = last_builds[root]
+        if not last or last == "" then
+          last = require("jc.settings").read_project("build-last")
+        end
+        return last ~= nil and last ~= ""
+      end)(),
       reason = (not can_build and build_reason) or "nenhum build anterior neste projeto",
     },
     {
       key = "stop",
-      label = "Stop Running Process",
+      label = state.running and state.root and ("Stop Running Process — projeto %s"):format(
+        vim.fs.basename(state.root)
+      ) or "Stop Running Process",
       enabled = state.running,
-      reason = "nenhum processo em execução",
+      reason = (state.running and state.root ~= root and "processo de outro projeto — vai pedir confirmação")
+        or "nenhum processo em execução",
     },
     {
       key = "output",
-      label = "Show Last Output",
+      label = state.last_output_root
+          and vim.api.nvim_buf_is_valid(state.last_output or -1)
+          and ("Show Last Output — projeto %s"):format(vim.fs.basename(state.last_output_root))
+        or "Show Last Output",
       enabled = state.last_output ~= nil and vim.api.nvim_buf_is_valid(state.last_output),
       reason = "nenhuma saída anterior",
     },
   }
 
-  ui.menu(entries, ("Java: Build — %s"):format(tool and tool.tool or "?"), function(entry)
-    if entry.key == "run_main" then
-      run_main(root, bufnr, mains)
-    elseif entry.key == "run_spring" then
-      run_spring(root, bufnr, springs)
-    elseif entry.key == "compile" then
-      do_goal(root, bufnr, tool, LIFECYCLE.compile)
-    elseif entry.key == "package" then
-      do_goal(root, bufnr, tool, LIFECYCLE.package)
-    elseif entry.key == "clean" then
-      do_goal(root, bufnr, tool, LIFECYCLE.clean)
-    elseif entry.key == "install" then
-      do_goal(root, bufnr, tool, LIFECYCLE.install)
-    elseif entry.key == "choose_goal" then
-      do_choose_goal(root, bufnr, tool)
-    elseif entry.key == "repeat" then
-      do_repeat(root, bufnr, tool)
-    elseif entry.key == "stop" then
-      M.stop()
-    elseif entry.key == "output" then
-      M.show_output()
+  ui.menu(
+    entries,
+    ("Java: Build — %s — %s"):format(tool and tool.tool or "?", vim.fs.basename(root)),
+    function(entry)
+      if entry.key == "run_main" then
+        run_main(root, bufnr, mains)
+      elseif entry.key == "run_spring" then
+        run_spring(root, bufnr, springs)
+      elseif entry.key == "compile" then
+        do_goal(root, bufnr, tool, LIFECYCLE.compile)
+      elseif entry.key == "package" then
+        do_goal(root, bufnr, tool, LIFECYCLE.package)
+      elseif entry.key == "clean" then
+        do_goal(root, bufnr, tool, LIFECYCLE.clean)
+      elseif entry.key == "install" then
+        do_goal(root, bufnr, tool, LIFECYCLE.install)
+      elseif entry.key == "choose_goal" then
+        do_choose_goal(root, bufnr, tool)
+      elseif entry.key == "repeat" then
+        do_repeat(root, bufnr, tool)
+      elseif entry.key == "stop" then
+        M.stop()
+      elseif entry.key == "output" then
+        M.show_output()
+      end
     end
-  end)
+  )
 end
 
 -- expostos para testes
@@ -755,5 +818,7 @@ M._build_tool = build_tool
 M._main_classes = main_classes
 M._spring_modules = spring_modules
 M._module_for = module_for
+M._scope_args = scope_args
+M._last_builds = last_builds
 
 return M

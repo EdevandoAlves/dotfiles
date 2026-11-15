@@ -71,4 +71,90 @@ function M.wait_for(timeout_ms, predicate)
   return vim.wait(timeout_ms or 30000, predicate, 100)
 end
 
+---Escreve um arquivo (cria diretórios pais).
+---@param path string
+---@param lines string[]
+function M.write(path, lines)
+  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  vim.fn.writefile(lines, path)
+end
+
+local function pom_xml(path, modules, with_parent)
+  local t = { '<project xmlns="http://maven.apache.org/POM/4.0.0">' }
+  if with_parent then
+    vim.list_extend(t, {
+      "  <parent>",
+      "    <groupId>com.nest</groupId>",
+      "    <artifactId>root</artifactId>",
+      "    <version>1.0</version>",
+      "  </parent>",
+    })
+  end
+  vim.list_extend(t, {
+    "  <modelVersion>4.0.0</modelVersion>",
+    "  <groupId>com.nest</groupId>",
+    "  <artifactId>" .. vim.fs.basename(vim.fs.dirname(path)) .. "</artifactId>",
+    "  <version>1.0</version>",
+    "  <packaging>pom</packaging>",
+  })
+  if modules and #modules > 0 then
+    t[#t + 1] = "  <modules>"
+    for _, m in ipairs(modules) do
+      t[#t + 1] = "    <module>" .. m .. "</module>"
+    end
+    t[#t + 1] = "  </modules>"
+  end
+  t[#t + 1] = "</project>"
+  M.write(path, t)
+end
+
+---Projeto Maven multimódulo aninhado (M3):
+---  root/pom.xml       → modules: services, libraries/core
+---  services/pom.xml   → modules: api, worker
+---  services/{api,worker}, libraries/core (poms standalone)
+---  root/rogue/pom.xml (NÃO declarado), root/.git/pom.xml
+---@param label string
+---@return string root, table mods { services, api, worker, core }
+function M.maven_nested(label)
+  local root = vim.fs.normalize(vim.fn.tempname() .. "/java-menu-nest-" .. label)
+  pom_xml(root .. "/pom.xml", { "services", "libraries/core" })
+  pom_xml(root .. "/services/pom.xml", { "api", "worker" })
+  pom_xml(root .. "/services/api/pom.xml")
+  pom_xml(root .. "/services/worker/pom.xml")
+  pom_xml(root .. "/libraries/core/pom.xml")
+  pom_xml(root .. "/rogue/pom.xml")
+  pom_xml(root .. "/.git/pom.xml")
+  local mods = {
+    services = root .. "/services",
+    api = root .. "/services/api",
+    worker = root .. "/services/worker",
+    core = root .. "/libraries/core",
+  }
+  for _, dir in pairs(mods) do
+    M.write(dir .. "/src/main/java/com/nest/" .. vim.fs.basename(dir) .. "/Thing.java", {
+      "package com.nest." .. vim.fs.basename(dir) .. ";",
+      "",
+      "public class Thing {}",
+    })
+  end
+  return root, mods
+end
+
+---Projeto Gradle com settings estático (sem Gradle instalado: só descoberta).
+---@param label string
+---@param settings string[] linhas do settings.gradle(.kts)
+---@param opts { kts: boolean|nil, src_dirs: string[]|nil }|nil dirs relativos criados
+---@return string root
+function M.gradle_project(label, settings, opts)
+  opts = opts or {}
+  local root = vim.fs.normalize(vim.fn.tempname() .. "/java-menu-gradle-" .. label)
+  local name = opts.kts and "settings.gradle.kts" or "settings.gradle"
+  M.write(root .. "/" .. name, settings)
+  M.write(root .. "/build.gradle", { "// vazio" })
+  for _, dir in ipairs(opts.src_dirs or {}) do
+    M.write(root .. "/" .. dir .. "/.keep", {})
+  end
+  return root
+end
+
 return M
