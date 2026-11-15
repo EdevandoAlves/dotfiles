@@ -4,6 +4,8 @@
 -- (feito em plugins/java.lua) e reutiliza nvim-dap / nvim-dap-ui.
 
 local ui = require("java_menu.ui")
+local lsp = require("java_menu.lsp")
+local project = require("java_menu.project")
 
 local M = {}
 
@@ -44,6 +46,104 @@ local function launch_configs()
     end
   end
   return out
+end
+
+-- ---------- projeto do buffer (M4: main de projeto errado) ----------
+
+local function real(path)
+  local r = vim.uv.fs_realpath(path)
+  return r and vim.fs.normalize(r) or vim.fs.normalize(path)
+end
+
+---`path` está dentro da subárvore de `parent`?
+local function subtree(parent, path)
+  parent, path = real(parent), real(path)
+  return parent == path or path:sub(1, #parent + 1) == parent .. "/"
+end
+
+---Raízes consideradas "deste projeto": a raiz detectada pelo buffer mais as
+---raízes de clientes jdtls da mesma árvore (agregador/módulo).
+---@param bufnr number|nil
+---@return string[]
+local function current_roots(bufnr)
+  local roots = {}
+  local root = project.root(bufnr)
+  if root then
+    roots[#roots + 1] = root
+  else
+    local client = lsp.client(bufnr)
+    local other = client and client.config and client.config.root_dir
+    if other then
+      roots[#roots + 1] = other
+    end
+  end
+  for _, client in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
+    local other = client.config and client.config.root_dir
+    if other then
+      for _, known in ipairs(roots) do
+        if subtree(known, other) or subtree(other, known) then
+          roots[#roots + 1] = other
+          break
+        end
+      end
+    end
+  end
+  return roots
+end
+
+---Classifica uma launch config: "own" (deste projeto), "other" (outro projeto)
+---ou "ambiguous" (sem metadados de projeto decisivos). Usa cwd, classPaths e
+---modulePaths; projectName sozinho não prova pertencimento (dois projetos
+---podem ter o mesmo nome) e o nome da classe nunca é usado como critério.
+---@param config table
+---@param roots string[]
+---@return string "own"|"other"|"ambiguous"
+local function classify_config(config, roots)
+  if #roots == 0 then
+    return "ambiguous"
+  end
+  if type(config.cwd) == "string" and config.cwd ~= "" then
+    for _, root in ipairs(roots) do
+      if subtree(root, config.cwd) then
+        return "own"
+      end
+    end
+    return "other"
+  end
+  for _, key in ipairs({ "classPaths", "modulePaths" }) do
+    local paths = config[key]
+    if type(paths) == "table" then
+      for _, path in ipairs(paths) do
+        if type(path) == "string" and path ~= "" then
+          for _, root in ipairs(roots) do
+            if subtree(root, path) then
+              return "own"
+            end
+          end
+        end
+      end
+    end
+  end
+  return "ambiguous"
+end
+
+---Launch configs separadas por pertencimento ao projeto do buffer.
+---@param bufnr number|nil
+---@return table[] own, table[] other, table[] ambiguous
+local function project_configs(bufnr)
+  local roots = current_roots(bufnr)
+  local own, other, ambiguous = {}, {}, {}
+  for _, config in ipairs(launch_configs()) do
+    local verdict = classify_config(config, roots)
+    if verdict == "own" then
+      own[#own + 1] = config
+    elseif verdict == "other" then
+      other[#other + 1] = config
+    else
+      ambiguous[#ambiguous + 1] = config
+    end
+  end
+  return own, other, ambiguous
 end
 
 -- ---------- buffer de contexto ----------
@@ -88,17 +188,38 @@ local function debug_main()
     return
   end
 
-  local configs = launch_configs()
-  if #configs == 0 then
-    ui.notify(
-      "nenhuma main class descoberta pelo jdtls — abra um arquivo .java do projeto com o jdtls anexado e reabra o menu",
-      vim.log.levels.WARN
-    )
+  local bufnr = context_buf()
+  local own, other, ambiguous = project_configs(bufnr)
+  if #own == 0 then
+    if #other > 0 then
+      ui.notify(
+        #other
+          .. " main class(es) descoberta(s), mas de outro projeto — nada foi iniciado; abra um arquivo .java deste projeto",
+        vim.log.levels.WARN
+      )
+    elseif #ambiguous > 0 then
+      ui.notify(
+        #ambiguous
+          .. " configuração(ões) de launch sem metadados de projeto (ambíguas) — nada foi iniciado; abra um arquivo do projeto com o jdtls anexado e deixe o jdtls rediscover as main classes",
+        vim.log.levels.WARN
+      )
+    else
+      ui.notify(
+        "nenhuma main class descoberta pelo jdtls — abra um arquivo .java do projeto com o jdtls anexado e reabra o menu",
+        vim.log.levels.WARN
+      )
+    end
     return
+  end
+  if #ambiguous > 0 then
+    ui.notify(
+      #ambiguous .. " configuração(ões) sem metadados de projeto foram ignoradas por segurança",
+      vim.log.levels.INFO
+    )
   end
 
   local labels, by_label = {}, {}
-  for _, config in ipairs(configs) do
+  for _, config in ipairs(own) do
     labels[#labels + 1] = config.name
     by_label[config.name] = config
   end
@@ -246,10 +367,19 @@ function M.debug()
     {
       key = "main",
       label = "Debug Main Class",
-      enabled = ready and not sess and #launch_configs() > 0,
+      enabled = ready and not sess and #project_configs(bufnr) > 0,
       reason = (not ready and "java-debug não carregado (reinicie o Neovim)")
         or (sess and "sessão de debug ativa")
-        or "nenhuma main class descoberta pelo jdtls",
+        or (function()
+          local own, other, ambiguous = project_configs(bufnr)
+          if #own == 0 and #other > 0 then
+            return "main class descoberta só em outro projeto"
+          end
+          if #own == 0 and #ambiguous > 0 then
+            return "configuração(ões) de launch sem metadados de projeto"
+          end
+          return "nenhuma main class descoberta pelo jdtls"
+        end)(),
     },
     {
       key = "test_nearest",
@@ -341,5 +471,8 @@ end
 -- expostos para testes
 M._context_buf = context_buf
 M._launch_configs = launch_configs
+M._project_configs = project_configs
+M._current_roots = current_roots
+M._classify_config = classify_config
 
 return M

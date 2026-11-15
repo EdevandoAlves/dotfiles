@@ -43,6 +43,19 @@ function M.encoding(client)
   return (client and client.offset_encoding) or "utf-16"
 end
 
+---Capabilities do cliente LSP: usa as do blink.cmp quando o módulo está
+---disponível (mescladas sobre as nativas); sem blink, usa só as nativas.
+---Nada é instalado aqui e o completion de outras linguagens não é alterado.
+---@return table
+function M.capabilities()
+  local capabilities = vim.lsp.protocol.make_client_capabilities()
+  local ok, blink = pcall(require, "blink.cmp")
+  if ok and type(blink.get_lsp_capabilities) == "function" then
+    capabilities = blink.get_lsp_capabilities(capabilities)
+  end
+  return capabilities
+end
+
 ---Motivo para bloquear APIs do jc que resolvem o cliente globalmente.
 ---O jc chama `jc.lsp.get_jdtls_client()`/`executeCommand()` sem bufnr; com dois
 ---projetos Java abertos a escolha é ambígua. APIs desejadas no jc.nvim:

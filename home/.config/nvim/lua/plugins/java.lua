@@ -15,6 +15,7 @@ return {
 
     config = function()
       local java_project = require("java_menu.project")
+      local java_lsp = require("java_menu.lsp")
       local warned = {}
 
       -- bundles OSGi do java-debug/java-test (exclui runner-jar-with-dependencies
@@ -117,12 +118,36 @@ return {
             jdtls = vim.fn.stdpath("data") .. "/mason/bin/jdtls"
           end
 
-          local project = vim.fn.fnamemodify(root_dir, ":t")
+          -- Workspace JDTLS exclusivo: identificador estável derivado do caminho
+          -- canônico completo da raiz (antes era só o basename — dois projetos
+          -- com o mesmo nome compartilhavam o mesmo -data). O novo identificador
+          -- pode fazer o JDTLS criar um workspace novo na primeira vez; o antigo
+          -- não é apagado nem migrado.
+          local workspace = java_project.workspace_dir(root_dir)
+
+          -- Cliente já ativo para ESTE root com workspace do esquema antigo:
+          -- não reiniciamos o servidor em silêncio; avisamos uma vez que é
+          -- preciso reabrir o Neovim para passar a usar o workspace novo.
+          for _, client in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
+            if client.config.root_dir == root_dir then
+              local active = java_project.client_workspace_dir(client)
+              if active and active ~= workspace and not warned[active] then
+                warned[active] = true
+                vim.notify(
+                  ("jdtls ativo usa o workspace antigo %s; o projeto agora usa %s — reabra o Neovim para migrar (o workspace antigo não é apagado)"):format(
+                    active,
+                    workspace
+                  ),
+                  vim.log.levels.WARN
+                )
+              end
+            end
+          end
 
           require("jdtls").start_or_attach({
-            cmd = { jdtls, "-data", vim.fn.stdpath("data") .. "/jdtls/" .. project },
+            cmd = { jdtls, "-data", workspace },
             root_dir = root_dir,
-            capabilities = require("blink.cmp").get_lsp_capabilities(),
+            capabilities = java_lsp.capabilities(),
             init_options = { bundles = java_bundles() },
           })
         end,

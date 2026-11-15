@@ -239,4 +239,45 @@ function M.package_for(buf, source_root)
   return ""
 end
 
+-- ---------- workspace JDTLS exclusivo por projeto ----------
+
+---Identificador estável do workspace JDTLS derivado do caminho canônico
+---completo da raiz. O escape é injetivo (`%` → `%%`, `/` → `%`), então
+---projetos diferentes nunca colidem — nem com mesmo basename — e o mesmo
+---projeto sempre gera o mesmo identificador (determinístico entre processos,
+---sem hash). Ex.: `/tmp/a/proj` → `%tmp%a%proj`.
+---Ao mudar de basename para identificador completo, o JDTLS cria um workspace
+---novo na primeira vez; o diretório antigo (`<data>/jdtls/<basename>`) não é
+---apagado nem migrado automaticamente.
+---@param root string
+---@return string
+function M.workspace_id(root)
+  local real = vim.uv.fs_realpath(root) or root
+  local canonical = vim.fs.normalize(real)
+  return (canonical:gsub("%%", "%%%%"):gsub("/", "%%"))
+end
+
+---Diretório `-data` exclusivo do projeto (o JDTLS cria se não existir).
+---@param root string
+---@return string
+function M.workspace_dir(root)
+  return vim.fs.joinpath(vim.fn.stdpath("data"), "jdtls", M.workspace_id(root))
+end
+
+---Diretório `-data` usado pelo cliente JDTLS ativo, lido do cmd do cliente.
+---@param client vim.lsp.Client|nil
+---@return string|nil
+function M.client_workspace_dir(client)
+  local cmd = client and client.config and client.config.cmd
+  if type(cmd) ~= "table" then
+    return nil
+  end
+  for i, arg in ipairs(cmd) do
+    if arg == "-data" and cmd[i + 1] then
+      return cmd[i + 1]
+    end
+  end
+  return nil
+end
+
 return M
