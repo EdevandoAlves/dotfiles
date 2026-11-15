@@ -161,60 +161,6 @@ return {
     ft = { "java" },
     dependencies = { "mfussenegger/nvim-jdtls" },
 
-    -- o menu não depende de FileType=java: a tecla carrega o plugin sob demanda
-    keys = {
-      {
-        "<leader>jn",
-        function()
-          require("java_menu.new").new()
-        end,
-        desc = "New",
-      },
-      {
-        "<leader>jg",
-        function()
-          require("java_menu.generate").generate()
-        end,
-        desc = "Generate",
-      },
-      {
-        "<leader>jr",
-        mode = { "n", "x" },
-        function()
-          require("java_menu.refactor").refactor()
-        end,
-        desc = "Refactor",
-      },
-      {
-        "<leader>ji",
-        function()
-          require("java_menu.imports").imports()
-        end,
-        desc = "Imports",
-      },
-      {
-        "<leader>jb",
-        function()
-          require("java_menu.build").build()
-        end,
-        desc = "Build/Run",
-      },
-      {
-        "<leader>jt",
-        function()
-          require("java_menu.tests").tests()
-        end,
-        desc = "Tests",
-      },
-      {
-        "<leader>jd",
-        function()
-          require("java_menu.debug").debug()
-        end,
-        desc = "Debug",
-      },
-    },
-
     init = function()
       -- plugin/jc.vim faz autoload em FileType=java e chama setup() sem opts;
       -- desliga os mapas padrão antes disso para não sequestrar gf/<leader>j
@@ -229,6 +175,19 @@ return {
       map_gf = false,
       autoformat_on_save = false,
     },
+  },
+
+  -- java-menu.nvim independente (extraído dos dotfiles, 6C.1–6C.2):
+  -- registros dos menus <leader>j* via setup(); os atalhos antigos que
+  -- viviam na spec do jc.nvim foram movidos para cá (origem única).
+  -- which_key=false: o rótulo do grupo já vem da spec do which-key abaixo.
+  {
+    dir = "/home/vz/Projects/java-menu.nvim",
+    name = "java-menu.nvim",
+    main = "java_menu",
+    lazy = false,
+    opts = { prefix = "<leader>j", which_key = false },
+    dependencies = { "artur-shaik/jc.nvim" },
   },
 
   -- testes: neotest com o adaptador do jc.nvim (nada de neotest-java)
