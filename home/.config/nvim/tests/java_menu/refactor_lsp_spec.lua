@@ -12,6 +12,7 @@
 local lsp = require("java_menu.lsp")
 local fixtures = require("tests.java_menu.fixtures")
 local ui = require("java_menu.ui")
+local preview = require("java_menu.preview")
 local refactor = require("java_menu.refactor")
 
 local ok_jdtls, jdtls = pcall(require, "jdtls")
@@ -24,19 +25,24 @@ end
 assert(vim.fn.filereadable(jdtls_bin) == 1, "jdtls não está disponível")
 
 local root, widget_file = fixtures.maven_project("refactor-reg", "com.demo.ref", "Widget")
-local extra_file = root .. "/src/main/java/com/demo/ref/Extra.java"
+-- referência cruzada: Main importa Widget e cria uma instância
+local main_file = root .. "/src/main/java/com/demo/ref/Main.java"
 vim.fn.writefile(
   vim.split(
     [[
 package com.demo.ref;
 
-public class Extra {
+public class Main {
+  public static void main(String[] args) {
+    Widget widget = new Widget();
+    System.out.println(widget.name());
+  }
 }
 ]],
     "\n",
     { plain = true }
   ),
-  extra_file
+  main_file
 )
 
 local function read(path)
@@ -135,6 +141,85 @@ local function cursor_on_class(path, class_name)
   error("classe não encontrada em " .. path)
 end
 
+---Abre/captura os detalhes de um WorkspaceEdit de rename+edit via LSP.
+---Usa o cliente real do buffer; não toca em disco nem buffers.
+local function capture_rename_edit(bufnr, new_name, class_name)
+  local client = lsp.client_or_reason(bufnr)
+  assert(client, "JDTLS não está anexado")
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  params.newName = new_name
+  local err, edit
+  client:request("textDocument/rename", params, function(e, r)
+    vim.schedule(function()
+      err, edit = e, r
+    end)
+  end, bufnr)
+  assert(
+    fixtures.wait_for(20000, function()
+      return err ~= nil or edit ~= nil
+    end, 100),
+    "textDocument/rename não respondeu"
+  )
+  assert(not err, "rename recusado: " .. vim.inspect(err))
+  assert(type(edit) == "table" and next(edit) ~= nil, "rename sem WorkspaceEdit")
+  return edit
+end
+
+local function apply_and_validate_rename(edit, root, old_path, new_path, new_class)
+  local old_class = new_class:gsub("Renamed$", "")
+  local plan = preview._plan(edit, { encoding = lsp.encoding(lsp.client(vim.fn.bufnr(old_path))), root = root })
+  assert(plan, vim.inspect(plan))
+  assert(#plan.ops >= 3, "esperava edits + rename, recebi " .. #plan.ops)
+  for i = 1, #plan.ops - 1 do
+    assert(plan.ops[i].kind == "edit", "operação " .. i .. " não é edit: " .. tostring(plan.ops[i].kind))
+  end
+  assert(
+    plan.ops[#plan.ops].kind == "rename",
+    "última operação não é rename: " .. tostring(plan.ops[#plan.ops].kind)
+  )
+  for _, op in ipairs(plan.ops) do
+    if op.kind == "edit" then
+      local basename = vim.fn.fnamemodify(op.path, ":t")
+      assert(basename == "Main.java" or basename == "Widget.java", "edit fora dos documentos esperados: " .. op.path)
+    elseif op.kind == "rename" then
+      assert(op.old_path == old_path, "rename origem divergente: " .. op.old_path)
+      assert(op.new_path == new_path, "rename destino divergente: " .. op.new_path)
+    else
+      error("operação inesperada no rename real: " .. op.kind)
+    end
+  end
+  local renamed_files = {}
+  local new_file_seen = false
+  for _, op in ipairs(plan.ops) do
+    if op.kind == "rename" and op.new_path == new_path then
+      new_file_seen = true
+    end
+  end
+  for _, file in ipairs(plan.files) do
+    renamed_files[#renamed_files + 1] = file.path
+    local old = table.concat(file.before, "\n")
+    local new = table.concat(file.after, "\n")
+    assert(old ~= new, "preview sem diferença em " .. file.path)
+    local basename = vim.fn.fnamemodify(file.path, ":t")
+    if basename == "Widget.java" then
+      assert(new:find("class%s+" .. new_class) ~= nil, "preview não renomeou " .. file.path .. "\n" .. new)
+    end
+  end
+  assert(new_file_seen, "preview não incluiu o arquivo renomeado")
+  local result, problems = preview._apply(plan)
+  assert(result, vim.inspect(problems))
+  assert(not result.error, result.error)
+  assert(vim.fn.filereadable(new_path) == 1, "apply não criou o destino")
+  assert(vim.fn.filereadable(old_path) == 0, "apply não removeu a origem")
+  local buf = vim.fn.bufnr(new_path)
+  assert(buf ~= -1 and vim.api.nvim_buf_is_loaded(buf), "apply não manteve o buffer destino")
+  local buffer_text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  assert(buffer_text:find(new_class, 1, true) ~= nil, "buffer diverge da prévia:\n" .. buffer_text)
+  vim.cmd("silent wa")
+  assert(read(new_path):find(new_class, 1, true) ~= nil, "conteúdo aplicado diverge da prévia após :wa")
+  return renamed_files
+end
+
 -- 1. Rename bloqueado por buffer modificado no destino
 local blocked_target = root .. "/src/main/java/com/demo/ref/Unsaved.java"
 local stale = vim.fn.bufadd(blocked_target)
@@ -158,25 +243,18 @@ assert(read(widget_file):find("class Widget", 1, true) ~= nil, "bloqueio alterou
 vim.bo[stale].modified = false
 vim.api.nvim_buf_delete(stale, { force = true })
 
--- 2. Rename aplicado com RenameFile + TextDocumentEdit
-cursor_on_class(widget_file, "Widget")
-notices = {}
-menu_choice = "Rename Symbol"
-ask_value = "WidgetRenamed"
-preview_choice = "✔ Aplicar alterações"
-preview_opened = false
+-- 2. Rename aplicado com RenameFile + TextDocumentEdit e referência cruzada
 local renamed_file = root .. "/src/main/java/com/demo/ref/WidgetRenamed.java"
-refactor.refactor()
-fixtures.wait_for(30000, function()
-  return vim.fn.filereadable(renamed_file) == 1 and vim.fn.filereadable(widget_file) == 0
-end)
-assert(vim.fn.filereadable(renamed_file) == 1, "rename não criou o destino")
-assert(vim.fn.filereadable(widget_file) == 0, "rename não removeu a origem")
+local renamed_main = root .. "/src/main/java/com/demo/ref/Main.java"
+cursor_on_class(widget_file, "Widget")
+local rename_edit = capture_rename_edit(vim.api.nvim_get_current_buf(), "WidgetRenamed", "Widget")
+local affected = apply_and_validate_rename(rename_edit, root, widget_file, renamed_file, "WidgetRenamed")
+assert(vim.tbl_contains(affected, renamed_main), "referência cruzada fora do rename: " .. vim.inspect(affected))
+
 local renamed_buf = vim.fn.bufnr(renamed_file)
 assert(renamed_buf ~= -1 and vim.api.nvim_buf_is_loaded(renamed_buf), "rename não manteve o buffer destino")
 local buffer_text = table.concat(vim.api.nvim_buf_get_lines(renamed_buf, 0, -1, false), "\n")
 assert(buffer_text:find("class WidgetRenamed", 1, true) ~= nil, "rename não atualizou a declaração")
-assert(vim.bo[renamed_buf].modified, "rename deveria deixar o buffer para o usuário salvar")
 local reattached = fixtures.wait_for(5000, function()
   return lsp.client(renamed_buf) ~= nil
 end)

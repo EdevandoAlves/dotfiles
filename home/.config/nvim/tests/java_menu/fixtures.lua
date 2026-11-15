@@ -44,6 +44,25 @@ public class ]] .. class_name .. [[ {
   return root, main_path
 end
 
+---Arquivo Java adicional no mesmo projeto.
+---@param root string
+---@param pkg string
+---@param class_name string
+---@param body string|nil corpo sem declaração de package/class
+---@return string path
+function M.java_file(root, pkg, class_name, body)
+  local rel_pkg = pkg:gsub("%.", "/")
+  local path = root .. "/src/main/java/" .. rel_pkg .. "/" .. class_name .. ".java"
+  write(path, [[
+package ]] .. pkg .. [[;
+
+public class ]] .. class_name .. [[ {
+]] .. (body or "") .. [[
+}
+]])
+  return path
+end
+
 ---Espera até `predicate()` ser verdadeira.
 ---@param timeout_ms integer
 ---@param predicate fun(): boolean
