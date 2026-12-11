@@ -1,0 +1,14 @@
+trigger_mode: space
+terminators: [space]
+injection_backend: uinput  # auto | wayland | uinput
+non_bmp_input: auto
+fcitx_sensitive_hint: allow
+injection_delay_ms: 1
+wayland_injection_delay_ms: 0
+uinput_injection_delay_ms: 8
+injection_settle_ms: 40
+compose_delay_ms: 15
+compose_settle_ms: 40
+
+app_exclusions:
+  - class: "^Bitwarden$"

@@ -1,0 +1,15 @@
+# Snippets de conversa (WhatsApp, Signal, e-mail, issues).
+matches:
+  - trigger: ";recruiter"
+    label: "Recrutador"
+    search_terms: [recruiter, message]
+    replace: |-
+      Olá! Tudo bem?
+
+      Estou avaliando novas oportunidades como Backend ou Fullstack Developer.
+
+      Atualmente atuo no desenvolvimento de soluções internas, APIs e automações, trabalhando com integrações entre sistemas, CRMs e ERPs, além da estruturação de ferramentas para otimização de processos e fluxo de dados.
+
+      Minha principal stack envolve Node.js, TypeScript, SQL/PostgreSQL, APIs REST e Docker, e também tenho conhecimento em Java/Spring Boot.
+
+      Caso esteja conduzindo alguma posição alinhada a esse perfil, ficarei feliz em conversar e compartilhar meu currículo.

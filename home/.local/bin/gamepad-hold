@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+UNIT="persistent-gamepad.service"
+case "${1:-status}" in
+  on|start)
+    systemctl --user enable --now "${UNIT}"
+    echo "Controle virtual persistente ATIVADO."
+    ;;
+  off|stop)
+    systemctl --user disable --now "${UNIT}"
+    echo "Controle virtual persistente DESATIVADO."
+    ;;
+  restart)
+    systemctl --user restart "${UNIT}"
+    ;;
+  status)
+    systemctl --user status "${UNIT}" --no-pager -n 10
+    ;;
+  *)
+    echo "Uso: gamepad-hold [on|off|restart|status]"
+    exit 1
+    ;;
+esac

@@ -93,7 +93,7 @@ var values = {
     toasts: { chargingChanged: true, gameModeChanged: true, dndChanged: true, audioOutputChanged: true, audioInputChanged: true, nowPlaying: false },
     // Caelestia's default quick toggles (utilitiesconfig.hpp), plus Omarchy's
     // night light, off by default so the card keeps Caelestia's single row.
-    toggles: { wifi: true, bluetooth: true, mic: true, settings: true, gameMode: true, dnd: true, nightlight: false }
+    toggles: { wifi: true, stayAwake: true, mic: true, settings: true, gameMode: true, dnd: true, nightlight: false }
   },
   // Caelestia osdconfig.hpp. Volume and brightness keys only reach it once
   // Omarchy's own OSD has stepped aside for them (scripts/osd-handover);

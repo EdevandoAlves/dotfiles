@@ -21,6 +21,7 @@ require("hypr.input")
 require("hypr.bindings")
 require("hypr.looknfeel")
 require("hypr.autostart")
+pcall(require, "hypr.poe2-tools")
 
 -- Toggle config flags dynamically.
 require("default.hypr.toggles")
@@ -30,7 +31,3 @@ require("default.hypr.toggles")
 
 -- Screenshots (Omasnap) salvos no HD /data, não em ~/Pictures
 hl.env("OMASNAP_SCREENSHOT_DIR", "/data/midia/fotos/screenshots")
-
--- GTK 4.20+ no Wayland precisa de um input method para dead keys/acentos
--- (Hyprland não implementa text-input-v3). "simple" usa o compose do próprio GTK.
-hl.env("GTK_IM_MODULE", "simple")

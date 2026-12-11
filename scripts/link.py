@@ -27,9 +27,12 @@ DRY = "--dry-run" in sys.argv
 WHOLE = [
     ".agents/skills/omarchy",
     ".config/omarchy/plugins/omacale.bar",
+    ".config/omarchy/plugins/vz.agents",
+    ".config/omarchy/plugins/vz.battery",
     ".config/omarchy/plugins/vz.lock",
     ".config/omarchy/plugins/vz.notifications",
     ".config/omarchy/plugins/vz.osd",
+    ".config/omarchy/plugins/vz.tablet-idle",
     ".config/omarchy/themes/fedora-42",
     ".config/omarchy/themes/aether",
 ]

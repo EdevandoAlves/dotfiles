@@ -1,0 +1,39 @@
+# Run omarchy-restart-xcompose to apply changes
+
+# Compose do pt-BR com caminho absoluto.
+# NÃO use "include %L": %L resolve o compose pelo locale do processo, e apps
+# como o Ghostty não chamam setlocale(), então %L cai em en_US — onde
+# dead_acute + c = ć em vez de ç.
+include "/usr/share/X11/locale/pt_BR.UTF-8/Compose"
+
+# Emoji (copiado de /usr/share/omarchy/default/xcompose)
+<Multi_key> <m> <s> : "😄" # smile
+<Multi_key> <m> <c> : "😂" # cry
+<Multi_key> <m> <l> : "😍" # love
+<Multi_key> <m> <v> : "✌️"  # victory
+<Multi_key> <m> <h> : "❤️"  # heart
+<Multi_key> <m> <y> : "👍" # yes
+<Multi_key> <m> <n> : "👎" # no
+<Multi_key> <m> <f> : "🖕" # fuck
+<Multi_key> <m> <w> : "🤞" # wish
+<Multi_key> <m> <r> : "🤘" # rock
+<Multi_key> <m> <k> : "😘" # kiss
+<Multi_key> <m> <e> : "🙄" # eyeroll
+<Multi_key> <m> <d> : "🤤" # droll
+<Multi_key> <m> <m> : "💰" # money
+<Multi_key> <m> <x> : "🎉" # xellebrate
+<Multi_key> <m> <1> : "💯" # 100%
+<Multi_key> <m> <t> : "🥂" # toast
+<Multi_key> <m> <p> : "🙏" # pray
+<Multi_key> <m> <i> : "😉" # wink
+<Multi_key> <m> <o> : "👌" # OK
+<Multi_key> <m> <g> : "👋" # greeting
+<Multi_key> <m> <a> : "💪" # arm
+<Multi_key> <m> <b> : "🤯" # blowing
+
+# Typography
+<Multi_key> <space> <space> : "—"
+
+# Identification
+<Multi_key> <space> <n> : "Edevando Alves"
+<Multi_key> <space> <e> : "edevando.xavier@gmail.com"

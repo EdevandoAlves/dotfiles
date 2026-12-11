@@ -1,6 +1,7 @@
 {
   "bar": {
     "background": "opaque",
+    "id": "omacale.bar",
     "layout": {
       "center": [
         {
@@ -61,13 +62,19 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "omarchy.camera"
+        },
+        {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "superwhisper.panel"
         },
         {
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "omarchy.agents"
+          "id": "vz.agents"
         },
         {
           "id": "omarchy.bluetooth"
@@ -82,17 +89,27 @@
           "id": "omarchy.monitor"
         },
         {
+          "id": "vz.battery"
+        },
+        {
           "id": "omarchy.power"
         }
       ],
       "tray": []
     },
-    "position": "top",
-    "id": "omacale.bar"
+    "position": "top"
   },
+  "cloneSourceRestores": [
+    "vz.notifications",
+    "vz.osd"
+  ],
+  "disabledPlugins": [
+    "omarchy.notifications",
+    "omarchy.osd"
+  ],
   "dock": {
     "pinned": [
-      "org.gnome.Nautilus",
+      "folio",
       "chromium",
       "foot",
       "omacalc",
@@ -100,7 +117,8 @@
       "X",
       "YouTube"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "off"
   },
   "idle": {
     "lock": 900,
@@ -114,18 +132,14 @@
       "id": "vz.osd"
     },
     {
-      "id": "vz.lock"
+      "id": "typecraft.omacast"
+    },
+    {
+      "id": "vz.battery"
+    },
+    {
+      "id": "vz.tablet-idle"
     }
   ],
-  "version": 1,
-  "disabledPlugins": [
-    "omarchy.notifications",
-    "omarchy.osd",
-    "omarchy.lock"
-  ],
-  "cloneSourceRestores": [
-    "vz.notifications",
-    "vz.osd",
-    "vz.lock"
-  ]
+  "version": 1
 }

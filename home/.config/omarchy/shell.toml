@@ -1,52 +1,66 @@
-# >>> omacale:surfaces v1 pad=0 created=1 >>>
+
+# >>> vz:omacast-match >>>
+# Deixa o card do omacast com a mesma "casca" do drawer do omacale
+# (Settings do omacale: transparência base 0.95 + pureBlack => surface preto
+# a 95%, que é o Colours.m3surface na camada 0 dos drawers do ScreenScope).
+# As demais cores (texto, borda, seleção) já vêm do bloco omacale:surfaces
+# acima; este bloco só alinha o fundo/alpha. Fica DEPOIS do bloco do omacale
+# de propósito: chaves repetidas são resolvidas pela última ocorrência.
+[menu]
+background = "#000000"
+background-alpha = 0.95
+[launcher]
+background = "#000000"
+background-alpha = 0.95
+# <<< vz:omacast-match <<<
+
+# >>> omacale:surfaces v1 pad=1 created=1 >>>
 # Written by Omacale (Settings › Wallpaper & style); turning the option off removes it.
 [popups]
 background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+text = "#dce3ec"
+border = "#3f4852"
 [tooltip]
 background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+text = "#dce3ec"
+border = "#3f4852"
 [notifications]
-countdown = "#95d5aa"
+countdown = "#97cbff"
 background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+text = "#dce3ec"
+border = "#3f4852"
 [launcher]
 scrim = "#000000"
-selected-background = "#dbe5de"
-selected-text = "#95d5aa"
-selected-border = "#3e4941"
-background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+selected-background = "#dce3ec"
+selected-text = "#97cbff"
+selected-border = "#3f4852"
+text = "#dce3ec"
+border = "#3f4852"
 [menu]
 scrim = "#000000"
-selected-background = "#dbe5de"
-selected-text = "#95d5aa"
-selected-border = "#3e4941"
-background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+selected-background = "#dce3ec"
+selected-text = "#97cbff"
+selected-border = "#3f4852"
+text = "#dce3ec"
+border = "#3f4852"
 [polkit]
 text-error = "#ffb3b0"
 border-error = "#ffb3b0"
 background = "#141414"
-text = "#dbe5de"
-border = "#3e4941"
+text = "#dce3ec"
+border = "#3f4852"
 [image-picker]
 scrim = "#000000"
-text = "#dbe5de"
-selected-border = "#95d5aa"
-unselected-border = "#3e4941"
+text = "#dce3ec"
+selected-border = "#97cbff"
+unselected-border = "#3f4852"
 [controls]
-normal-color = "#dbe5de"
-normal-border = "#3e4941"
-hover-cursor-color = "#dbe5de"
-hover-cursor-border = "#3e4941"
-focus-color = "#dbe5de"
-focus-border = "#95d5aa"
-selected-color = "#95d5aa"
-selected-border = "#95d5aa"
+normal-color = "#dce3ec"
+normal-border = "#3f4852"
+hover-cursor-color = "#dce3ec"
+hover-cursor-border = "#3f4852"
+focus-color = "#dce3ec"
+focus-border = "#97cbff"
+selected-color = "#97cbff"
+selected-border = "#97cbff"
 # <<< omacale:surfaces <<<

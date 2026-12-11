@@ -694,7 +694,7 @@ var subpages = {
       { type: "slider", key: "utilities.width", label: "Largura dos utilitários (na escala 100%)", icon: "tune", from: 320, to: 600, step: 10, unit: "px" },
       { type: "section", text: "Ajustes rápidos" },
       { type: "toggle", key: "utilities.toggles.wifi", label: "Wi-Fi" },
-      { type: "toggle", key: "utilities.toggles.bluetooth", label: "Bluetooth" },
+      { type: "toggle", key: "utilities.toggles.stayAwake", label: "Manter acordado", subtext: "O PC não bloqueia nem suspende enquanto ligado" },
       { type: "toggle", key: "utilities.toggles.mic", label: "Microfone" },
       { type: "toggle", key: "utilities.toggles.settings", label: "Configurações", subtext: "Abre as configurações do Omacale" },
       { type: "toggle", key: "utilities.toggles.gameMode", label: "Modo jogo" },

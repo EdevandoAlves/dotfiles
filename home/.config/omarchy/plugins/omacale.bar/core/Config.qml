@@ -337,7 +337,7 @@ QtObject {
         }
         property JsonObject toggles: JsonObject {
           property bool wifi: true
-          property bool bluetooth: true
+          property bool stayAwake: true
           property bool mic: true
           property bool settings: true
           property bool gameMode: true

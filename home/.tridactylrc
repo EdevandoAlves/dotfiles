@@ -1,0 +1,8 @@
+" General Settings
+set configversion 2.0
+set update.lastchecktime 1794441809360
+set newtab https://www.google.com
+set searchengine google
+
+" For syntax highlighting see https://github.com/tridactyl/vim-tridactyl
+" vim: set filetype=tridactyl

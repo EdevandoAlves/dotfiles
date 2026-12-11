@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Yapfast (AppImage extraído em ~/Applications/yapfast).
+# Renderer padrão é software (mais leve); troque em Settings > Render with the GPU.
+exec "$HOME/Applications/yapfast/AppRun" "$@"

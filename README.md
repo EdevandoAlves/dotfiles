@@ -87,38 +87,22 @@ backup. O diretório de backup não é versionado.
   itens específicos de hardware (`amd-ucode`, etc.) antes de instalar em outro
   PC.
 
-## Acentos e dead keys (todos os apps)
+## Acentos e dead keys (Wayland nativo + fcitx5)
 
-O problema não é só do Firefox: apps que usam o text-input do Wayland e o
-layout `us-intl` (Firefox, Chromium/Electron, ZapFast/winit) erram a composição
-dos dead keys. GTK funciona via `GTK_IM_MODULE=simple`. A estratégia do repo é:
+O Omarchy roda o `fcitx5` (`omarchy-fcitx5.service`) atendendo Wayland nativo
+(`text-input-v3`) e XWayland (`XMODIFIERS=@im=fcitx`):
 
-- **XWayland em `us-intl` para todos:** `set-xwayland-layout` +
-  `xwayland-us-intl.service` (systemd user) colocam todo display XWayland em
-  `us-intl` no login.
-- **Firefox:** `home/.local/bin/firefox-xwayland` força
-  `MOZ_ENABLE_WAYLAND=0` + `GTK_IM_MODULE=simple`;
-  `home/.local/share/applications/firefox.desktop` aponta para ele;
-  `environment.d/omarchy-firefox-wayland.conf` mantém `MOZ_ENABLE_WAYLAND=0`.
-- **ZapFast (winit/egui):** `home/.local/bin/zapfast-x11` remove
-  `WAYLAND_DISPLAY` (força X11); o desktop entry e o autostart apontam para ele.
-- **Chromium:** `chromium-flags.conf` usa `--ozone-platform=x11`; o wrapper
-  `home/.local/bin/chromium` garante o `us-intl` antes de abrir.
-- **Electron (Obsidian, Discord, etc.):** `looknfeel.lua` sobrepõe o default
-  do Omarchy com `ELECTRON_OZONE_PLATFORM_HINT=x11`; vale a partir do próximo
-  login. O `environment.d/30-electron-x11.conf` fica como fallback.
-- **Qt puro (Omawrite, NectarLink):** o `QT_QPA_PLATFORM` global não pode ir
-  para `xcb` porque o Quickshell/bar também é Qt. Então esses dois usam
-  wrappers (`omawrite-x11`, `nectarlink-x11`), e o dock/autostart já apontam
-  para eles; você continua abrindo pelo ícone normal.
-- **Por que os `environment.d` não bastavam:** o Omarchy define
-  `MOZ_ENABLE_WAYLAND=1` e `ELECTRON_OZONE_PLATFORM_HINT=wayland` no
-  `default/hypr/envs.lua`, que vence o `environment.d`. O override agora está
-  no `looknfeel.lua`, que carrega depois.
-
-Para aplicar: reinicie Firefox, ZapFast e Chromium; para o Electron, faça
-logout/login uma vez. Quando os apps corrigirem o Wayland, remova o wrapper
-correspondente e volte ao backend nativo.
+- **`fcitx5` em `keyboard-us-intl`:** `home/.config/fcitx5/profile` define
+  `DefaultIM=keyboard-us-intl` (evitando cair em `keyboard-us` sem dead keys),
+  e `home/.XCompose` garante `dead_acute + c = ç` e sequências de compose.
+- **Wayland nativo em todos os apps modernos:** Firefox, Chromium
+  (`--ozone-platform=wayland --enable-wayland-ime`), Electron (T3 Code, etc.),
+  GTK e Qt rodam nativamente em Wayland falando com o `fcitx5` (sem overrides
+  de `MOZ_ENABLE_WAYLAND=0`, `GTK_IM_MODULE=simple` ou
+  `ELECTRON_OZONE_PLATFORM_HINT=x11`).
+- **Fallback XWayland:** `set-xwayland-layout` + `xwayland-us-intl.service`
+  mantêm o keymap `us-intl` para apps XWayland legados, e `zapfast-x11`
+  permanece como fallback seguro para o ZapFast (`winit/egui`).
 
 ## Atualizar
 

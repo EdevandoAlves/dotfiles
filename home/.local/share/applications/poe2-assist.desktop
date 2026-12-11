@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PoE 2 Assist (Overlays)
+Comment=Alterna Exiled Exchange 2 (Ctrl+D) e Path of Levelling 2 (Atos) no monitor principal
+Exec=/home/vz/.local/bin/poe2-assist --toggle
+Icon=applications-games
+Terminal=false
+Categories=Game;Utility;
+Keywords=poe2;path of exile;exiled exchange;price check;levelling;overlays;

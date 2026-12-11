@@ -25,7 +25,7 @@ GlassCard {
 
   readonly property var all: [
     { id: "wifi", icon: "wifi", toggle: true },
-    { id: "bluetooth", icon: "bluetooth", toggle: true },
+    { id: "stayAwake", icon: "coffee", toggle: true },
     { id: "mic", icon: "mic", toggle: true },
     { id: "settings", icon: "settings", toggle: false },
     { id: "gameMode", icon: "gamepad", toggle: true },
@@ -44,7 +44,7 @@ GlassCard {
   function isOn(id) {
     switch (id) {
       case "wifi": return NetService.wifiEnabled
-      case "bluetooth": return BtService.enabled
+      case "stayAwake": return IdleService.enabled
       case "mic": return micOn
       case "gameMode": return GameMode.enabled
       case "dnd": return NotifService.dnd
@@ -55,7 +55,7 @@ GlassCard {
 
   function activate(id) {
     if (id === "wifi") NetService.setWifiEnabled(!NetService.wifiEnabled)
-    else if (id === "bluetooth") BtService.setEnabled(!BtService.enabled)
+    else if (id === "stayAwake") IdleService.toggle()
     else if (id === "mic") {
       if (micSrc && micSrc.audio) micSrc.audio.muted = !micSrc.audio.muted
       else Sys.run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
@@ -72,7 +72,7 @@ GlassCard {
     if (scope) { scope.utilities = false; scope.sidebar = false }
     if (host) host.toggle("settings", page)
   }
-  readonly property var settingsPages: ({ wifi: "network", bluetooth: "bluetooth" })
+  readonly property var settingsPages: ({ wifi: "network" })
 
 
   implicitHeight: layout.implicitHeight + Tk.padding.extraLargeIncreased

@@ -1,0 +1,730 @@
+{
+  "classes": [
+    "Geral",
+    "Ranger",
+    "Reaper",
+    "Pyromancer",
+    "Berserker",
+    "Mage",
+    "Adventurer"
+  ],
+  "categories": [
+    "Todas",
+    "Armas",
+    "Poções",
+    "Armaduras",
+    "Comida/Pets",
+    "Gemas"
+  ],
+  "shopOdds": [
+    {
+      "r": "R1–2",
+      "c": "85%",
+      "ra": "15%",
+      "e": "—",
+      "l": "—",
+      "g": "—"
+    },
+    {
+      "r": "R3–4",
+      "c": "55%",
+      "ra": "35%",
+      "e": "10%",
+      "l": "—",
+      "g": "—"
+    },
+    {
+      "r": "R5–6",
+      "c": "35%",
+      "ra": "35%",
+      "e": "25%",
+      "l": "5%",
+      "g": "—"
+    },
+    {
+      "r": "R7–9",
+      "c": "20%",
+      "ra": "30%",
+      "e": "30%",
+      "l": "17%",
+      "g": "3%"
+    },
+    {
+      "r": "R10–13",
+      "c": "10%",
+      "ra": "22%",
+      "e": "33%",
+      "l": "25%",
+      "g": "10%"
+    },
+    {
+      "r": "R14+",
+      "c": "5%",
+      "ra": "15%",
+      "e": "30%",
+      "l": "30%",
+      "g": "20%"
+    }
+  ],
+  "recipes": [
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Wooden Sword",
+      "b": "2× Whetstone",
+      "res": "Hero Sword",
+      "fx": "+dano e buffa armas adjacentes",
+      "id": "hero-sword"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Hero Sword",
+      "b": "2× Whetstone",
+      "res": "Hero Longsword",
+      "fx": "Buffa 2× mais dano em armas adjacentes",
+      "id": "hero-longsword"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Hero Sword",
+      "b": "2× Gloves of Haste",
+      "res": "Falcon Blade",
+      "fx": "Ataca 2× por ciclo e acelera estrelas",
+      "id": "falcon-blade"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Hero Longsword",
+      "b": "Falcon Blade",
+      "res": "Crossblades",
+      "fx": "Ataca 2×, escala dano e velocidade a cada hit",
+      "id": "crossblades"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Broom",
+      "b": "Pan",
+      "res": "Shovel",
+      "fx": "Cega o inimigo e desenterra 1 item por round",
+      "id": "shovel"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Wooden Buckler",
+      "b": "Walrus Tusk",
+      "res": "Spiked Shield",
+      "fx": "Gera Block + Spikes ao bloquear",
+      "id": "spiked-shield"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Hungry Blade",
+      "b": "Thorn Whip",
+      "res": "Bloodthorne",
+      "fx": "Converte Regen em Vampirism + Spikes e escala muito",
+      "id": "bloodthorne"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Hungry Blade",
+      "b": "Mana Orb",
+      "res": "Manathirst",
+      "fx": "Gera Mana ao atacar e rouba vida ao gastar Mana",
+      "id": "manathirst"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Lightsaber",
+      "b": "Corrupted Crystal",
+      "res": "Darksaber",
+      "fx": "Gera Blind e escala dano por debuffs no inimigo",
+      "id": "darksaber"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Torch",
+      "b": "Burning Coal",
+      "res": "Burning Torch",
+      "fx": "Gera Heat e cresce dano permanente a cada uso",
+      "id": "burning-torch"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Dagger",
+      "b": "Mana Orb",
+      "res": "Spectral Dagger",
+      "fx": "Gasta Mana para ataque extra ignorando Block",
+      "id": "spectral-dagger"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Dagger",
+      "b": "Blood Amulet",
+      "res": "Bloody Dagger",
+      "fx": "Gera Vampirism e ataca extra no stun",
+      "id": "bloody-dagger"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Magic Staff",
+      "b": "Acorn Collar",
+      "res": "Critwood Staff",
+      "fx": "100% crítico após gastar Mana",
+      "id": "critwood-staff"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Magic Staff",
+      "b": "Demonic Flask",
+      "res": "Staff of Unhealing",
+      "fx": "Converte cura em dano direto ao inimigo",
+      "id": "staff-of-unhealing"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armas",
+      "a": "Pan",
+      "b": "Corrupted Crystal",
+      "res": "Pandamonium",
+      "fx": "Aplica Poison a cada comida adjacente",
+      "id": "pandamonium"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Poções",
+      "a": "Health Potion",
+      "b": "Healing Herbs",
+      "res": "Strong Health Potion",
+      "fx": "Cura maior + limpa Poison + gera Regen",
+      "id": "strong-health-potion"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Poções",
+      "a": "Heroic Potion",
+      "b": "Banana",
+      "res": "Strong Heroic Potion",
+      "fx": "Recupera Stamina alta + gera Empower",
+      "id": "strong-heroic-potion"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Poções",
+      "a": "Health Potion",
+      "b": "Blood Amulet",
+      "res": "Vampiric Potion",
+      "fx": "Cura + Vampirism instantâneo (não morre no burst)",
+      "id": "vampiric-potion"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Poções",
+      "a": "Pestilence Flask",
+      "b": "Fly Agaric",
+      "res": "Strong Pestilence Flask",
+      "fx": "Explode Poison pesado no inimigo",
+      "id": "strong-pestilence-flask"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Poções",
+      "a": "Stone Skin Potion",
+      "b": "2× Stone",
+      "res": "Strong Stone Skin",
+      "fx": "Block alto + Spikes instantâneos",
+      "id": "strong-stone-skin"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armaduras",
+      "a": "Leather Armor",
+      "b": "Blood Amulet",
+      "res": "Vampiric Armor",
+      "fx": "Converte vida em Block + Vampirism",
+      "id": "vampiric-armor"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armaduras",
+      "a": "Gloves of Haste",
+      "b": "Blood Amulet",
+      "res": "Vampiric Gloves",
+      "fx": "Haste forte + Vampirism ao iniciar combate",
+      "id": "vampiric-gloves"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armaduras",
+      "a": "Holy Armor",
+      "b": "Corrupted Crystal",
+      "res": "Corrupted Armor",
+      "fx": "Reflete debuffs e drena vida com Dark",
+      "id": "corrupted-armor"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armaduras",
+      "a": "Shield of Valor",
+      "b": "Mana Orb",
+      "res": "Moon Shield",
+      "fx": "Gera Mana + Block e reduz dano recebido",
+      "id": "moon-shield"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Armaduras",
+      "a": "Leather Armor",
+      "b": "Mana Orb",
+      "res": "Moon Armor",
+      "fx": "Gera Mana + Block e aplica Blind ao sofrer hit",
+      "id": "moon-armor"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "Hero Sword",
+      "res": "Steel Goobert",
+      "fx": "Ativa 6× -> +Block e buffa dano das armas",
+      "id": "steel-goobert"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "Blood Amulet",
+      "res": "Blood Goobert",
+      "fx": "Ativa 6× -> rouba vida e gera Vampirism",
+      "id": "blood-goobert"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "Lightsaber",
+      "res": "Light Goobert",
+      "fx": "Ativa 6× -> cura + aplica Blind alto",
+      "id": "light-goobert"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "2× Carrot",
+      "res": "Carrot Goobert",
+      "fx": "Ativa 6× -> Empower + limpa debuffs",
+      "id": "carrot-goobert"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "4× Gooberts",
+      "res": "Rainbow Goobert",
+      "fx": "Combina efeitos de todos os Gooberts",
+      "id": "rainbow-goobert"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Gemas",
+      "a": "2× Chipped Gem",
+      "b": "Mesmo tipo",
+      "res": "Flawed → Regular → Flawless → Perfect",
+      "fx": "Sempre funda pares iguais após a batalha",
+      "id": "flawed-regular-flawless-perfect"
+    },
+    {
+      "cls": "Geral",
+      "cat": "Gemas",
+      "a": "Ruby / Sapphire",
+      "b": "Arma vs Armadura",
+      "res": "Lifesteal / Cold vs Cura / Block",
+      "fx": "Na arma: ataque; na armadura: defesa; na bolsa: passivo",
+      "id": "lifesteal-cold-vs-cura-block"
+    },
+    {
+      "cls": "Ranger",
+      "cat": "Armas",
+      "a": "Shortbow",
+      "b": "Walrus Tusk",
+      "res": "Tusk Piercer",
+      "fx": "Gera Spikes e usa Spikes para dano extra",
+      "id": "tusk-piercer"
+    },
+    {
+      "cls": "Ranger",
+      "cat": "Armas",
+      "a": "Shortbow",
+      "b": "Lucky Clover",
+      "res": "Fortuna's Grace",
+      "fx": "Gera Luck e escala crítico constante",
+      "id": "fortuna-s-grace"
+    },
+    {
+      "cls": "Ranger",
+      "cat": "Armas",
+      "a": "Shortbow",
+      "b": "Belladonna's Shade",
+      "res": "Belladonna's Whisper",
+      "fx": "Dispara Poison e escala dano por Poison no alvo",
+      "id": "belladonna-s-whisper"
+    },
+    {
+      "cls": "Ranger",
+      "cat": "Armas",
+      "a": "Spear",
+      "b": "2× Whetstone",
+      "res": "Tusk Poker / Piercer",
+      "fx": "Ignora Block por slot vazio à frente",
+      "id": "tusk-poker-piercer"
+    },
+    {
+      "cls": "Ranger",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "2× Carrot",
+      "res": "Carrot Goobert",
+      "fx": "Núcleo clássico de Empower + cleanse no Ranger",
+      "id": "carrot-goobert-2"
+    },
+    {
+      "cls": "Reaper",
+      "cat": "Armas",
+      "a": "Broom",
+      "b": "Mana Orb",
+      "res": "Magic Staff",
+      "fx": "Base para Staff of Unhealing ou Critwood",
+      "id": "magic-staff"
+    },
+    {
+      "cls": "Reaper",
+      "cat": "Armas",
+      "a": "Dagger",
+      "b": "Pestilence Flask",
+      "res": "Poison Dagger",
+      "fx": "Aplica Poison rápido + hit extra no stun",
+      "id": "poison-dagger"
+    },
+    {
+      "cls": "Reaper",
+      "cat": "Comida/Pets",
+      "a": "Goobert",
+      "b": "2× Fly Agaric",
+      "res": "Poison Goobert",
+      "fx": "Explode stacks de Poison a cada 5 ativações",
+      "id": "poison-goobert"
+    },
+    {
+      "cls": "Reaper",
+      "cat": "Armaduras",
+      "a": "Mrs. Struggles",
+      "b": "Corrupted Crystal",
+      "res": "Miss Fortune / Dark",
+      "fx": "Acelera debuffs e Fatigue no oponente",
+      "id": "miss-fortune-dark"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Armas",
+      "a": "Wooden Sword",
+      "b": "Flame",
+      "res": "Flame Whip",
+      "fx": "Gera Heat constante e escala com fogo",
+      "id": "flame-whip"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Armas",
+      "a": "Hero Sword",
+      "b": "2× Flame",
+      "res": "Burning Blade",
+      "fx": "Buffa armas adjacentes e aplica Heat por ataque",
+      "id": "burning-blade"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Armas",
+      "a": "Shield of Valor",
+      "b": "2× Flame",
+      "res": "Sun Shield",
+      "fx": "Block + Heat + reflete dano flamejante",
+      "id": "sun-shield"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Armaduras",
+      "a": "Holy Armor",
+      "b": "2× Flame",
+      "res": "Sun Armor",
+      "fx": "Cura + Heat + Block alto no mid/late game",
+      "id": "sun-armor"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Comida/Pets",
+      "a": "Ruby Egg",
+      "b": "Holochard / Flame",
+      "res": "Ruby Whelp → Ruby Chonk",
+      "fx": "Dragão que escala Heat e aplica Stun",
+      "id": "ruby-whelp-ruby-chonk"
+    },
+    {
+      "cls": "Pyromancer",
+      "cat": "Comida/Pets",
+      "a": "Chili Pepper",
+      "b": "Goobert",
+      "res": "Chili Goobert",
+      "fx": "Gera Heat e acelera toda a mochila",
+      "id": "chili-goobert"
+    },
+    {
+      "cls": "Berserker",
+      "cat": "Armas",
+      "a": "Axe",
+      "b": "Axe",
+      "res": "Double Axe",
+      "fx": "Dano massivo em Battle Rage + escala por hit",
+      "id": "double-axe"
+    },
+    {
+      "cls": "Berserker",
+      "cat": "Armas",
+      "a": "Spiked Staff",
+      "b": "Forging Hammer",
+      "res": "Chain Whip / Heavy",
+      "fx": "Usa Spikes e Battle Rage para burst físico",
+      "id": "chain-whip-heavy"
+    },
+    {
+      "cls": "Berserker",
+      "cat": "Armaduras",
+      "a": "Leather Armor",
+      "b": "Forging Hammer",
+      "res": "Dragonscale Armor",
+      "fx": "Block + Heat + resistência em Battle Rage",
+      "id": "dragonscale-armor"
+    },
+    {
+      "cls": "Berserker",
+      "cat": "Armaduras",
+      "a": "Gloves of Haste",
+      "b": "Forging Hammer",
+      "res": "Dragon Claws",
+      "fx": "Haste extremo ao entrar em Battle Rage",
+      "id": "dragon-claws"
+    },
+    {
+      "cls": "Mage",
+      "cat": "Armas",
+      "a": "Magic Staff",
+      "b": "Spell Scroll",
+      "res": "Arcane / Frost Staff",
+      "fx": "Converte Mana em Cold, Blind ou burst mágico",
+      "id": "arcane-frost-staff"
+    },
+    {
+      "cls": "Mage",
+      "cat": "Armaduras",
+      "a": "Wizard Hat",
+      "b": "Mana Orb",
+      "res": "Arcane Hat",
+      "fx": "Amplifica geração de Mana e chance de crítico mágico",
+      "id": "arcane-hat"
+    },
+    {
+      "cls": "Adventurer",
+      "cat": "Armas",
+      "a": "Broom / Sword",
+      "b": "Itens de classe",
+      "res": "Híbridos Multi-Classe",
+      "fx": "Aproveita itens de outras classes com Rope/Pouch",
+      "id": "h-bridos-multi-classe"
+    },
+    {
+      "cls": "Adventurer",
+      "cat": "Comida/Pets",
+      "a": "Mercury Elemental",
+      "b": "Qualquer receita",
+      "res": "Flex Crafting",
+      "fx": "Acelera ativações adjacentes em builds híbridas",
+      "id": "flex-crafting"
+    }
+  ],
+  "subclasses": {
+    "Ranger": [
+      {
+        "name": "Big Bowl of Treats",
+        "tag": "Pets/Comida",
+        "fx": "Beastmaster: adiciona treats à loja e fortalece seus Pets"
+      },
+      {
+        "name": "Mega Clover",
+        "tag": "Luck/Economia",
+        "fx": "Grovekeeper: Luck enorme e bônus para itens de natureza"
+      },
+      {
+        "name": "Piercing Arrow",
+        "tag": "Crítico/Luck",
+        "fx": "Hunter: flechas perfuram Block e escalam com crítico"
+      },
+      {
+        "name": "Poison Ivy",
+        "tag": "Poison/Dano",
+        "fx": "Pathfinder: herva a mochila e intensifica todo o Poison"
+      },
+      {
+        "name": "Yggdrasil Leaf",
+        "tag": "Mana/Regen",
+        "fx": "Lifebinder: árvore da vida que gera Mana e Regen constante"
+      }
+    ],
+    "Reaper": [
+      {
+        "name": "Cauldron",
+        "tag": "Poções/Upgrades",
+        "fx": "Alchemist: caldeirão que funde e aprimora poções por round"
+      },
+      {
+        "name": "Cursed Dagger",
+        "tag": "Debuffs/Adagas",
+        "fx": "Hexblade: adaga amaldiçoada que escala com debuffs no inimigo"
+      },
+      {
+        "name": "Mr. Struggles",
+        "tag": "Fadiga/Debuff",
+        "fx": "Witch: empurra Fadiga e drena o inimigo na batalha"
+      },
+      {
+        "name": "Nocturnal Lock Lifter",
+        "tag": "Vampirismo/Armaduras",
+        "fx": "Vampiress: Vampirismo alto e sinergia com armaduras escuras"
+      },
+      {
+        "name": "Snake",
+        "tag": "Poison/Pets",
+        "fx": "Venomancer: cobra que cresce a cada Poison aplicado no inimigo"
+      }
+    ],
+    "Pyromancer": [
+      {
+        "name": "Burning Banner",
+        "tag": "Heat/Armas",
+        "fx": "Crusader: estandarte em chamas que gera Heat e buffa armas"
+      },
+      {
+        "name": "Dark Lantern",
+        "tag": "Dark/Fogo",
+        "fx": "Ashbringer: lanterna que gera Dark e queima com Heat"
+      },
+      {
+        "name": "Dragon Nest",
+        "tag": "Pets/Fogo",
+        "fx": "Scalewarden: ninho que choca dragões que escalam Heat e dano"
+      },
+      {
+        "name": "Friendly Fire",
+        "tag": "Heat/Dano",
+        "fx": "Firebender: compartilha Heat entre itens e incinera o inimigo"
+      },
+      {
+        "name": "Frozen Flame",
+        "tag": "Frio/Fogo",
+        "fx": "Cryomancer: chama gélida que mistura Frost com Heat e atrasa o alvo"
+      }
+    ],
+    "Berserker": [
+      {
+        "name": "Anvil",
+        "tag": "Forja/Armas",
+        "fx": "Blacksmith: forja em combate e buffa armas permanentemente"
+      },
+      {
+        "name": "Brass Knuckles",
+        "tag": "Socos/Stun",
+        "fx": "Fighter: socos rápidos com dano crescente em Battle Rage"
+      },
+      {
+        "name": "Deerwood Guardian",
+        "tag": "Block/Regen",
+        "fx": "Chieftain: guardião de madeira que dá Block, Spikes e Regen"
+      },
+      {
+        "name": "Shaman Mask",
+        "tag": "Ritual/Natureza",
+        "fx": "Shaman: máscara ritual que traz itens de natureza à loja"
+      },
+      {
+        "name": "Wolf Emblem",
+        "tag": "Pets/Lobos",
+        "fx": "Pack Leader: invoca lobos que atacam junto com os Pets"
+      }
+    ],
+    "Mage": [
+      {
+        "name": "Harold, the Hateful Hat",
+        "tag": "Armas/Magia",
+        "fx": "Battle Mage: chapéu odioso que buffa armas com magia"
+      },
+      {
+        "name": "Rainbow Potion",
+        "tag": "Poções/Buffs",
+        "fx": "Magical Girl: poção arco-íris com cura, Mana e buffs variados"
+      },
+      {
+        "name": "Shiny Mantle",
+        "tag": "Block/Reflexo",
+        "fx": "Shiny Chariot: manto brilhante que bloqueia e reflete dano"
+      },
+      {
+        "name": "Spirit Bells",
+        "tag": "Espíritos/Dano",
+        "fx": "Spectromancer: sinos que invocam espíritos atacantes"
+      },
+      {
+        "name": "Water Elemental",
+        "tag": "Frost/Mana",
+        "fx": "Waterbender: elemental que aplica Frost e gera Mana"
+      }
+    ],
+    "Adventurer": [
+      {
+        "name": "Fedora",
+        "tag": "Tesouros/Ouro",
+        "fx": "Archaeologist: desenterra tesouros e rende ouro extra"
+      },
+      {
+        "name": "Mercury Elemental",
+        "tag": "Haste/Armas",
+        "fx": "Weaponmaster: elemental veloz que acelera as suas armas"
+      },
+      {
+        "name": "Scale",
+        "tag": "Ouro/Luck",
+        "fx": "Merchant: balança que converte ouro em poder e sorte"
+      },
+      {
+        "name": "Turtle",
+        "tag": "Block/Spikes",
+        "fx": "Shieldmaster: casco com Block alto e Spikes ao levar hit"
+      },
+      {
+        "name": "Ukulele",
+        "tag": "Buffs/Música",
+        "fx": "Bard: buffs musicais que aceleram toda a mochila"
+      }
+    ]
+  }
+}

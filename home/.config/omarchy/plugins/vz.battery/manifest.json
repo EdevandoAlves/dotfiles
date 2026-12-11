@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "vz.battery",
+  "name": "Peripheral Battery",
+  "version": "0.1.0",
+  "author": "vz",
+  "license": "MIT",
+  "description": "Peripheral battery levels from the AreYouLowBattery daemon, in the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Battery",
+    "description": "Peripheral battery levels from AreYouLowBattery.",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

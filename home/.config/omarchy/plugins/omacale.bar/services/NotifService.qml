@@ -211,14 +211,9 @@ QtObject {
   // a reload during the daemon's round trip can't put the toast back.
   property var dismissedKeys: ({})
 
-  // Omarchy's own popup durations (its Service.qml durationFor): critical
-  // toasts never expire, the rest get at least 5s/8s and at most 30s.
+  // Auto-expire every toast after 15s (matching vz.notifications/Service.qml).
   function popupDuration(n) {
-    const urgency = urgencyOf(n)
-    if (urgency === 2) return 0
-    const floor = urgency === 0 ? 5000 : 8000
-    const asked = Math.round(Number(n.expireTimeout) || 0)
-    return Math.min(30000, Math.max(floor, asked > 0 ? asked : 0))
+    return 15000
   }
 
   // The daemon stamps `deadline` onto every live popup file, so its timer and

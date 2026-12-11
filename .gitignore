@@ -2,12 +2,16 @@
 *.bak
 *.bak.*
 *.pre-dotfiles
+*.omacale-orig
 **/plugins-backups/
 **/preview.png
 **/preview.jpg
 *.webp
 .dotfiles-backup/
 .cache/
+
+# Personal snippets (contains personal email/data — never push to public repo)
+home/.config/snipexpand/match/pessoal.yml
 
 # Estado e caches do .local (código próprio em .local/bin e
 # .local/share/pdf2epub é versionado; o resto é estado gerado)

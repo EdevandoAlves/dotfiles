@@ -182,7 +182,9 @@ return {
   -- viviam na spec do jc.nvim foram movidos para cá (origem única).
   -- which_key=false: o rótulo do grupo já vem da spec do which-key abaixo.
   {
-    dir = "/home/vz/Projects/java-menu.nvim",
+    -- checkout local (acompanha o desenvolvimento; para voltar ao GitHub,
+    -- restaure a spec "EdevandoAlves/java-menu.nvim" de um backup dos dotfiles)
+    dir = "~/Projects/java-menu.nvim",
     name = "java-menu.nvim",
     main = "java_menu",
     lazy = false,

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Copia o texto de um snippet do SnipExpand para a área de transferência.
+# Uso: snippet-copy ';recruiter'
+set -euo pipefail
+
+trigger=${1:-}
+if [[ -z $trigger ]]; then
+  echo "uso: snippet-copy ';gatilho'" >&2
+  exit 2
+fi
+
+text=$(snipexpand render "$trigger")
+printf '%s' "$text" | wl-copy
+notify-send -a SnipExpand -i edit-copy "Snippet copiado" "$trigger — cole com Super+V"

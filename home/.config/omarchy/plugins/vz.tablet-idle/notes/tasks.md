@@ -1,0 +1,3 @@
+- [ ] Revisar objetivos do dia
+- [ ] Testar builds e ajustes no setup
+- [ ] Pausar 5 min a cada ciclo Pomodoro

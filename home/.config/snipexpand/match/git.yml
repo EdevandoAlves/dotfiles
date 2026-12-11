@@ -1,0 +1,11 @@
+
+matches:
+  - trigger: ";fix"
+    label: "Commit fix"
+    search_terms: [commit, conventional]
+    replace: "fix: $|$"
+
+  - trigger: ";feat"
+    label: "Commit feat"
+    search_terms: [commit, conventional]
+    replace: "feat: $|$"

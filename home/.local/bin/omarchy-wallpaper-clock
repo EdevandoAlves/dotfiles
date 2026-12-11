@@ -1,0 +1,156 @@
+#!/bin/bash
+# omarchy:summary=Troca o wallpaper por dia/noite (e roda conjuntos a cada dia)
+# omarchy:examples=omarchy-wallpaper-clock | omarchy-wallpaper-clock status
+#
+# Dois modos, escolhidos em ~/.config/omarchy/wallpaper-cycle/config:
+#   MODE=auto  (padrão) tema gerido pelo Aether vira dia/noite a partir do
+#               próprio wallpaper dele; qualquer outro tema usa o rodízio.
+#   MODE=sets  sempre o rodízio de conjuntos em sets/<nome>/{day,night}.jpg
+#   MODE=theme sempre o wallpaper do tema ativo (gera a noite a partir dele).
+#
+# Fases iguais às do Fedora 42: dia das 08:00 às 18:00, noite no resto.
+
+set -u
+
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/wallpaper-cycle"
+SETS_DIR="$CFG_DIR/sets"
+THEMES_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/themes"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-wallpaper-cycle"
+CURRENT_LINK="$STATE_DIR/current/background"
+LOG="$STATE_DIR/wallpaper-cycle.log"
+
+DAY_START=08:00
+NIGHT_START=18:00
+ROTATION_OFFSET=0
+MODE=auto
+
+# shellcheck disable=SC1091
+[ -r "$CFG_DIR/config" ] && . "$CFG_DIR/config"
+
+log() {
+  mkdir -p "$STATE_DIR"
+  printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"
+  if [ "$(wc -l <"$LOG")" -gt 400 ]; then
+    tail -n 200 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  fi
+}
+
+to_min() {
+  local h=${1%%:*} m=${1##*:}
+  echo $((10#$h * 60 + 10#$m))
+}
+
+# ---------- fase do dia ----------
+compute_phase() {
+  local now_min day_min night_min
+  now_min=$((10#$(date +%H) * 60 + 10#$(date +%M)))
+  day_min=$(to_min "$DAY_START")
+  night_min=$(to_min "$NIGHT_START")
+  if [ "$day_min" -lt "$night_min" ]; then
+    if [ "$now_min" -ge "$day_min" ] && [ "$now_min" -lt "$night_min" ]; then
+      echo day
+    else
+      echo night
+    fi
+  else
+    if [ "$now_min" -ge "$day_min" ] || [ "$now_min" -lt "$night_min" ]; then
+      echo day
+    else
+      echo night
+    fi
+  fi
+}
+
+PHASE=$(compute_phase)
+
+# ---------- conjunto do dia (rodízio) ----------
+sets_file() {
+  local -a sets
+  local count day_ts day_num index set_dir file
+  mapfile -t sets < <(find "$SETS_DIR" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort)
+  count=${#sets[@]}
+  [ "$count" -gt 0 ] || return 1
+  day_ts=$(date -d "$(date +%F) 12:00" +%s)
+  day_num=$((day_ts / 86400 + ROTATION_OFFSET))
+  index=$((day_num % count))
+  set_dir="${sets[$index]}"
+  file="$set_dir/$PHASE.jpg"
+  [ -f "$file" ] || file=$(find "$set_dir" -maxdepth 1 -type f -name '*.jpg' | sort | head -1)
+  [ -n "$file" ] && [ -f "$file" ] || return 1
+  printf '%s\n' "$file"
+}
+
+# ---------- dia/noite a partir do wallpaper do tema ----------
+theme_slug() {
+  cat "$STATE_DIR/current/theme.name" 2>/dev/null || true
+}
+
+theme_file() {
+  local slug src cache key day night
+  slug=$(theme_slug)
+  [ -n "$slug" ] || return 1
+  # só temas geridos pelo Aether (os outros já têm o seu próprio par, se tiverem)
+  [ -f "$THEMES_DIR/$slug/.aether-managed" ] || return 1
+  src=$(find "$THEMES_DIR/$slug/backgrounds" -maxdepth 1 -type f \
+    \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort | head -1)
+  [ -n "$src" ] || return 1
+  command -v magick >/dev/null 2>&1 || return 1
+
+  cache="$CACHE_ROOT/$slug"
+  key="$(stat -c '%s-%Y' "$src")"
+  day="$cache/day.jpg"
+  night="$cache/night.jpg"
+
+  if [ ! -f "$day" ] || [ ! -f "$night" ] || [ "$(cat "$cache/.key" 2>/dev/null)" != "$key" ]; then
+    mkdir -p "$cache" || return 1
+    magick "$src" -resize 2560x1440^ -gravity center -extent 2560x1440 -quality 92 "$day" || return 1
+    # noite: escurece, dessatura e puxa para o azul (luar), mantendo o detalhe
+    magick "$day" -modulate 60,70,100 -fill '#12244d' -colorize 30% -quality 92 "$night" || return 1
+    printf '%s' "$key" >"$cache/.key"
+    log "noite gerada para o tema $slug"
+  fi
+
+  [ "$PHASE" = day ] && printf '%s\n' "$day" || printf '%s\n' "$night"
+}
+
+# ---------- escolha ----------
+choose() {
+  case "$MODE" in
+    sets) sets_file ;;
+    theme) theme_file || sets_file ;;
+    *) theme_file || sets_file ;;
+  esac
+}
+
+if [ "${1:-}" = status ]; then
+  printf 'modo:      %s\n' "$MODE"
+  printf 'fase:      %s (dia %s-%s)\n' "$PHASE" "$DAY_START" "$NIGHT_START"
+  printf 'tema:      %s\n' "$(theme_slug || echo '—')"
+  printf 'conjuntos: '
+  if [ -d "$SETS_DIR" ]; then
+    for d in "$SETS_DIR"/*/; do [ -d "$d" ] && printf '%s ' "$(basename "$d")"; done
+  fi
+  printf '\n'
+  printf 'alvo:      %s\n' "$(choose || echo '—')"
+  printf 'atual:     %s\n' "$(readlink -f "$CURRENT_LINK" 2>/dev/null || echo '—')"
+  exit 0
+fi
+
+file=$(choose) || {
+  log "nenhuma imagem disponível (modo $MODE, fase $PHASE)"
+  exit 1
+}
+file=$(realpath "$file")
+
+current=$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)
+if [ "$current" = "$file" ]; then
+  exit 0
+fi
+
+if command -v omarchy >/dev/null 2>&1 && omarchy theme bg set "$file" >/dev/null 2>&1; then
+  log "definido $PHASE -> $file"
+else
+  ln -nsf "$file" "$CURRENT_LINK"
+  log "symlink apenas (shell indisponível): $file"
+fi

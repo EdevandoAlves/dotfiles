@@ -1,0 +1,345 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TOOLS_DIR="${HOME}/.local/share/poe2-tools"
+STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/poe2-tools"
+EE2_BIN="${TOOLS_DIR}/exiled-exchange-2.AppImage"
+POL2_BIN="${TOOLS_DIR}/path-of-levelling-2.AppImage"
+EE2_PID_FILE="${STATE_DIR}/ee2.pid"
+POL2_PID_FILE="${STATE_DIR}/pol2.pid"
+EE2_LOG="${STATE_DIR}/ee2.log"
+POL2_LOG="${STATE_DIR}/pol2.log"
+DEFAULT_EE2_PORT=8584
+
+mkdir -p "${STATE_DIR}"
+
+# Evita que Electron rode em modo Node ou Wayland caso herdado do ambiente
+unset ELECTRON_RUN_AS_NODE OZONE_PLATFORM
+# Força XWayland (Omarchy define ELECTRON_OZONE_PLATFORM_HINT=wayland globalmente,
+# o que impede globalShortcut, clipboard sem foco e electron-overlay-window no PoE 2).
+export ELECTRON_OZONE_PLATFORM_HINT=x11
+
+log() {
+  printf '[poe2-assist] %s\n' "$*"
+}
+
+warn() {
+  printf '[poe2-assist] AVISO: %s\n' "$*" >&2
+}
+
+is_pid_running() {
+  local pid="${1:-}"
+  [[ -n "${pid}" && "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null
+}
+
+stop_process_group() {
+  local name="$1"
+  local pid_file="$2"
+  local fallback_pattern="$3"
+
+  local stopped=false
+  if [[ -f "${pid_file}" ]]; then
+    local pid
+    pid=$(cat "${pid_file}" 2>/dev/null || true)
+    if is_pid_running "${pid}"; then
+      log "Encerrando ${name} (PID ${pid})..."
+      # Envia SIGTERM primeiro ao processo principal do Electron para evitar crash do zygote/GPU no shutdown
+      kill -TERM "${pid}" 2>/dev/null || true
+      for _ in $(seq 1 20); do
+        if ! is_pid_running "${pid}"; then
+          break
+        fi
+        sleep 0.15
+      done
+      if is_pid_running "${pid}"; then
+        kill -TERM -- "-${pid}" 2>/dev/null || true
+        sleep 0.3
+      fi
+      if is_pid_running "${pid}"; then
+        kill -KILL -- "-${pid}" 2>/dev/null || kill -KILL "${pid}" 2>/dev/null || true
+      fi
+      stopped=true
+    fi
+    rm -f "${pid_file}"
+  fi
+
+  # Limpeza defensiva caso existam instâncias iniciadas fora do pidfile
+  local stray_pids
+  stray_pids=$(pgrep -f "${fallback_pattern}" 2>/dev/null | grep -v "^$$\$" || true)
+  if [[ -n "${stray_pids}" ]]; then
+    log "Encerrando processos residuais de ${name}..."
+    # shellcheck disable=SC2086
+    kill -TERM ${stray_pids} 2>/dev/null || true
+    sleep 0.5
+    stray_pids=$(pgrep -f "${fallback_pattern}" 2>/dev/null | grep -v "^$$\$" || true)
+    if [[ -n "${stray_pids}" ]]; then
+      # shellcheck disable=SC2086
+      kill -KILL ${stray_pids} 2>/dev/null || true
+    fi
+    stopped=true
+  fi
+
+  if [[ "${stopped}" == "false" ]]; then
+    log "${name} não estava em execução."
+  fi
+}
+
+stop_all() {
+  stop_process_group "Exiled Exchange 2" "${EE2_PID_FILE}" "exiled-exchange-2"
+  stop_process_group "Path of Levelling 2" "${POL2_PID_FILE}" "path-of-levelling-2"
+  log "Todas as ferramentas de PoE 2 foram encerradas."
+}
+
+find_client_txt() {
+  local candidates=(
+    "${HOME}/.local/share/Steam/steamapps/common/Path of Exile 2/logs/Client.txt"
+    "${HOME}/.steam/steam/steamapps/common/Path of Exile 2/logs/Client.txt"
+    "/data/SteamLibrary/steamapps/common/Path of Exile 2/logs/Client.txt"
+  )
+
+  local path
+  for path in "${candidates[@]}"; do
+    if [[ -f "${path}" ]]; then
+      printf '%s\n' "${path}"
+      return 0
+    fi
+  done
+
+  # Busca mais ampla em bibliotecas Steam e pontos de montagem comuns
+  local search_roots=()
+  for root in "${HOME}/.local/share/Steam" "${HOME}/.steam" "/data" "/mnt" "/run/media/${USER}"; do
+    [[ -d "${root}" ]] && search_roots+=("${root}")
+  done
+
+  if (( ${#search_roots[@]} > 0 )); then
+    path=$(find "${search_roots[@]}" -maxdepth 7 -type f -iname "Client.txt" -path "*Path of Exile 2*" 2>/dev/null | head -n 1 || true)
+    if [[ -n "${path}" ]]; then
+      printf '%s\n' "${path}"
+      return 0
+    fi
+  fi
+
+  return 1
+}
+
+resolve_default_browser_exec() {
+  local desktop_id=""
+  if command -v omarchy-cmd-default-browser >/dev/null 2>&1; then
+    desktop_id=$(omarchy-cmd-default-browser 2>/dev/null || true)
+  elif command -v xdg-settings >/dev/null 2>&1; then
+    desktop_id=$(xdg-settings get default-web-browser 2>/dev/null || true)
+  fi
+
+  if [[ -n "${desktop_id}" ]]; then
+    local data_dirs="${XDG_DATA_HOME:-${HOME}/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    local dir entry exec_line
+    IFS=: read -ra dirs <<<"${data_dirs}"
+    for dir in "${dirs[@]}"; do
+      entry="${dir}/applications/${desktop_id}"
+      if [[ -f "${entry}" ]]; then
+        exec_line=$(grep -m1 '^Exec=' "${entry}" | sed 's/^Exec=//; s/ *%[uUfFdDnNickvm]//g')
+        if [[ -n "${exec_line}" ]]; then
+          printf '%s\n' "${exec_line}"
+          return 0
+        fi
+      fi
+    done
+  fi
+
+  for bin in firefox chromium google-chrome-stable ladybird xdg-open; do
+    if command -v "${bin}" >/dev/null 2>&1; then
+      command -v "${bin}"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+detect_ee2_port() {
+  local pid="$1"
+  local port=""
+
+  for _ in $(seq 1 30); do
+    # 1) Verifica porta escutada diretamente pelo processo/árvore do Exiled Exchange 2
+    if command -v ss >/dev/null 2>&1; then
+      port=$(ss -tlnp 2>/dev/null | awk -v p="pid=${pid}," '
+        $0 ~ p || $0 ~ /"exiled-exchange"/ {
+          addr = $4
+          sub(/.*:/, "", addr)
+          if (addr ~ /^[0-9]+$/) { print addr; exit }
+        }
+      ' || true)
+    fi
+
+    # 2) Fallback: busca URL local nos logs
+    if [[ -z "${port}" && -f "${EE2_LOG}" ]]; then
+      port=$(grep -oE 'https?://(127\.0\.0\.1|localhost):[0-9]+' "${EE2_LOG}" 2>/dev/null | head -n 1 | awk -F: '{print $NF}' || true)
+    fi
+
+    if [[ -n "${port}" ]]; then
+      printf '%s\n' "${port}"
+      return 0
+    fi
+    sleep 0.25
+  done
+
+  printf '%s\n' "${DEFAULT_EE2_PORT}"
+}
+
+open_url_workspace4() {
+  local url="$1"
+  local browser_cmd
+  browser_cmd=$(resolve_default_browser_exec || true)
+
+  if [[ -z "${browser_cmd}" ]]; then
+    warn "Nenhum navegador padrão encontrado para abrir ${url}."
+    return 1
+  fi
+
+  local launch_args="${url}"
+  if [[ "${browser_cmd}" == *firefox* || "${browser_cmd}" == *librewolf* || "${browser_cmd}" == *zen* ]]; then
+    launch_args="--new-window ${url}"
+  fi
+
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1; then
+    log "Abrindo Exiled Exchange 2 no workspace 4 (${url})..."
+    hyprctl dispatch exec "[workspace 4 silent] ${browser_cmd} ${launch_args}" >/dev/null 2>&1 || true
+  else
+    log "Hyprland não detectado; abrindo ${url} com ${browser_cmd}..."
+    setsid bash -c "${browser_cmd} ${launch_args}" >/dev/null 2>&1 < /dev/null &
+  fi
+}
+
+start_all() {
+  local ee2_no_overlay="${1:-false}"
+
+  if [[ ! -x "${EE2_BIN}" ]]; then
+    warn "Binário não encontrado ou sem permissão de execução: ${EE2_BIN}"
+    exit 1
+  fi
+  if [[ ! -x "${POL2_BIN}" ]]; then
+    warn "Binário não encontrado ou sem permissão de execução: ${POL2_BIN}"
+    exit 1
+  fi
+
+  # 1. Localiza e exibe Client.txt do Path of Exile 2
+  local client_txt=""
+  if client_txt=$(find_client_txt); then
+    log "Client.txt encontrado:"
+    printf '    %s\n' "${client_txt}"
+  else
+    warn "Client.txt do Path of Exile 2 não encontrado automaticamente. Abra o jogo uma vez para gerar o arquivo."
+  fi
+
+  # 2. Inicia Exiled Exchange 2 em XWayland (--ozone-platform=x11)
+  local ee2_pid=""
+  if [[ -f "${EE2_PID_FILE}" ]] && is_pid_running "$(cat "${EE2_PID_FILE}" 2>/dev/null || true)"; then
+    ee2_pid=$(cat "${EE2_PID_FILE}")
+    log "Exiled Exchange 2 já está em execução (PID ${ee2_pid})."
+  elif [[ "${ee2_no_overlay}" == "true" ]]; then
+    log "Iniciando Exiled Exchange 2 (--ozone-platform=x11 --no-overlay)..."
+    local shim_dir="${STATE_DIR}/shim-bin"
+    mkdir -p "${shim_dir}"
+    printf '#!/bin/sh\nexit 0\n' > "${shim_dir}/xdg-open"
+    chmod +x "${shim_dir}/xdg-open"
+
+    setsid env PATH="${shim_dir}:${PATH}" "${EE2_BIN}" --ozone-platform=x11 --no-overlay >"${EE2_LOG}" 2>&1 < /dev/null &
+    ee2_pid=$!
+    printf '%s\n' "${ee2_pid}" > "${EE2_PID_FILE}"
+  else
+    log "Iniciando Exiled Exchange 2 em modo overlay XWayland (--ozone-platform=x11)..."
+    setsid "${EE2_BIN}" --ozone-platform=x11 >"${EE2_LOG}" 2>&1 < /dev/null &
+    ee2_pid=$!
+    printf '%s\n' "${ee2_pid}" > "${EE2_PID_FILE}"
+  fi
+
+  local ee2_port ee2_url
+  ee2_port=$(detect_ee2_port "${ee2_pid}")
+  ee2_url="http://127.0.0.1:${ee2_port}"
+  log "Exiled Exchange 2 ouvindo em: ${ee2_url}"
+  if [[ "${ee2_no_overlay}" == "true" ]]; then
+    open_url_workspace4 "${ee2_url}"
+  fi
+
+  # 3. Inicia Path of Levelling 2 em XWayland (--ozone-platform=x11)
+  if [[ -f "${POL2_PID_FILE}" ]] && is_pid_running "$(cat "${POL2_PID_FILE}" 2>/dev/null || true)"; then
+    log "Path of Levelling 2 já está em execução (PID $(cat "${POL2_PID_FILE}"))."
+  else
+    log "Iniciando Path of Levelling 2 (--ozone-platform=x11)..."
+    setsid "${POL2_BIN}" --ozone-platform=x11 >"${POL2_LOG}" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "${POL2_PID_FILE}"
+  fi
+
+  log "Pronto! Logs em: ${STATE_DIR}"
+  log "Atalhos: Ctrl+D (price check) | Shift+Space (overlay EE2) | Ctrl+Alt+S (config Path of Levelling 2)"
+  log "Para encerrar ambos: poe2-assist --stop"
+}
+
+notify_toast() {
+  local title="$1"
+  local body="$2"
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send -t 3500 "${title}" "${body}" >/dev/null 2>&1 || true
+  fi
+}
+
+is_any_running() {
+  if [[ -f "${EE2_PID_FILE}" ]] && is_pid_running "$(cat "${EE2_PID_FILE}" 2>/dev/null || true)"; then
+    return 0
+  fi
+  if [[ -f "${POL2_PID_FILE}" ]] && is_pid_running "$(cat "${POL2_PID_FILE}" 2>/dev/null || true)"; then
+    return 0
+  fi
+  pgrep -f "[e]xiled-exchange-2" >/dev/null 2>&1 && return 0
+  pgrep -f "[p]ath-of-levelling-2" >/dev/null 2>&1 && return 0
+  return 1
+}
+
+toggle_all() {
+  if is_any_running; then
+    stop_all
+    notify_toast "PoE 2 Assist" "Overlays encerrados (Exiled Exchange 2 + Path of Levelling 2)"
+  else
+    start_all false
+    notify_toast "PoE 2 Assist" "Overlays ativos · Ctrl+D (Price Check) · Ctrl+Alt+S (Atos)"
+  fi
+}
+
+case "${1:-start}" in
+  --stop|-s|stop)
+    stop_all
+    ;;
+  --toggle|-t|toggle)
+    toggle_all
+    ;;
+  --status)
+    if is_any_running; then
+      log "Ativo (EE2 e/ou Path of Levelling 2 em execução)."
+    else
+      log "Parado."
+    fi
+    ;;
+  --no-overlay)
+    start_all true
+    ;;
+  --help|-h|help)
+    cat <<EOF
+Uso: poe2-assist [--toggle | --no-overlay | --stop | --status]
+
+  (sem flags)    Localiza Client.txt e inicia Exiled Exchange 2 + Path of Levelling 2
+                 como overlays nativos em XWayland (--ozone-platform=x11).
+  --toggle       Alterna (inicia se parado, encerra se ativo) com notificação desktop.
+  --no-overlay   Inicia o Exiled Exchange 2 em modo navegador (workspace 4) ainda em X11.
+  --stop         Encerra ambos os processos de forma limpa.
+  --status       Mostra se os overlays estão ativos.
+EOF
+    ;;
+  start|"")
+    start_all false
+    ;;
+  *)
+    warn "Flag desconhecida: $1"
+    exit 2
+    ;;
+esac

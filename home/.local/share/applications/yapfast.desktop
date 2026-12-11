@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Yapfast
+GenericName=Chat Client
+Comment=Cliente nativo e leve de Discord e Matrix
+Exec=yapfast %U
+Icon=io.github.yapfast.Yapfast
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=discord;matrix;chat;voice;mensagens;
+StartupWMClass=io.github.yapfast.Yapfast
+MimeType=x-scheme-handler/yapfast;
+SingleMainWindow=true

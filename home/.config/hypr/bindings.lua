@@ -39,6 +39,17 @@ o.bind("SUPER + SHIFT + J", "Swap window down", hl.dsp.window.swap({ direction =
 o.bind("SUPER + SHIFT + K", "Swap window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("SUPER + SHIFT + L", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
 
+-- Move window / workspace to another monitor, vim-style (same as arrows).
+o.bind("SUPER + SHIFT + CTRL + H", "Move window to left monitor", o.workspaces.move_window_to_monitor("l"))
+o.bind("SUPER + SHIFT + CTRL + J", "Move window to down monitor", o.workspaces.move_window_to_monitor("d"))
+o.bind("SUPER + SHIFT + CTRL + K", "Move window to up monitor", o.workspaces.move_window_to_monitor("u"))
+o.bind("SUPER + SHIFT + CTRL + L", "Move window to right monitor", o.workspaces.move_window_to_monitor("r"))
+
+o.bind("SUPER + SHIFT + ALT + H", "Move workspace to left monitor", o.workspaces.move_to_monitor("l"))
+o.bind("SUPER + SHIFT + ALT + J", "Move workspace to down monitor", o.workspaces.move_to_monitor("d"))
+o.bind("SUPER + SHIFT + ALT + K", "Move workspace to up monitor", o.workspaces.move_to_monitor("u"))
+o.bind("SUPER + SHIFT + ALT + L", "Move workspace to right monitor", o.workspaces.move_to_monitor("r"))
+
 -- Bitwarden desktop (verified: Exec=bitwarden-desktop in bitwarden.desktop).
 o.rebind("SUPER + SHIFT + SLASH", "Bitwarden", { launch = "bitwarden-desktop" })
 
@@ -52,7 +63,11 @@ o.rebind("SUPER + COMMA", "Iniciar/parar gravação", "gsr-record.sh")
 o.bind("SUPER + PERIOD", "Screenshot (tela cheia)", "omarchy capture screenshot fullscreen save")
 
 -- Popup de atalhos em SUPER + ; (SUPER + C volta a ser o universal copy padrão).
-o.bind("SUPER + semicolon", "Keybindings", "omarchy-menu-keybindings")
+-- Usa o wrapper omarchy-menu-shortcuts: além dos binds do Hyprland, injeta o
+-- cheat sheet de atalhos internos dos apps (Folio, Tridactyl, Omawrite,
+-- Readest...). Digite o nome do app para filtrar tudo dele. As linhas de app
+-- vêm de ~/.config/omarchy/extensions/app-shortcuts.tsv.
+o.rebind("SUPER + semicolon", "Atalhos de teclado + apps", "omarchy-menu-shortcuts")
 
 -- ZapFast (WhatsApp nativo) em SUPER + SHIFT + G.
 o.rebind("SUPER + SHIFT + G", "WhatsApp (ZapFast)", { launch = "zapfast-x11", focus = "^zapfast$" })
@@ -63,59 +78,22 @@ o.rebind("SUPER + SHIFT + M", "Music (Limusic)", { launch = "limusic-app", focus
 -- Signal herda o atalho que era do WhatsApp Web (que agora é o ZapFast).
 o.rebind("SUPER + SHIFT + ALT + G", "Signal", { omarchy = "signal" })
 
--- Waystone (overlay de price check do PoE2): ALT+Z consulta preço, ALT+X escaneia
--- únicos. O Waystone registra os atalhos via portal (GlobalShortcuts), mas o
--- Hyprland com config em Lua não aceita mais `hyprctl keyword bind`, então o
--- bind dinâmico que ele tenta criar falha silenciosamente. Amarramos aqui, e só
--- disparamos quando a janela do jogo está em foco.
-local function waystone_shortcut(id)
-  return function()
-    local window = hl.get_active_window()
-    local class = window and (window.class or ""):lower() or ""
-    -- Aceita tanto XWayland quanto Wayland nativo (a classe muda conforme o
-    -- backend do Proton): pathofexilesteam.exe, steam_app_2694490, ...
-    if class:find("exile", 1, true) or class == "steam_app_2694490" then
-      hl.dispatch(hl.dsp.global("waystone:" .. id))
-    end
-  end
-end
-
-o.bind("ALT + Z", "PoE2 price check (Waystone)", waystone_shortcut("price-check"), { non_consuming = true })
-o.bind("ALT + X", "PoE2 unique scan (Waystone)", waystone_shortcut("unique-scan"), { non_consuming = true })
-
--- Fecha o painel do Waystone com Esc. O app tenta criar esse bind sozinho com
--- `hyprctl keyword bind`, que o Hyprland com config em Lua não aceita mais. O
--- painel é uma layer-shell (namespace gtk4-layer-shell), então amarramos Esc só
--- enquanto ela existe e removemos quando fecha (sem atrapalhar outros Esc).
-local waystone_layers = 0
-local waystone_esc = nil
-
-local function is_waystone_layer(layer)
-  return layer ~= nil and layer.namespace == "gtk4-layer-shell"
-end
-
-hl.on("layer.opened", function(layer)
-  if not is_waystone_layer(layer) then return end
-  waystone_layers = waystone_layers + 1
-  if waystone_esc == nil then
-    waystone_esc = hl.bind("Escape", hl.dsp.global("waystone:panel-close"),
-      { description = "Close Waystone panel" })
-  end
+-- ── Omacast ─────────────────────────────────────────────────────────────────
+-- Launcher omacast (plugin typecraft.omacast) no lugar do launcher do Omacale:
+-- SUPER + A substitui o "Selecionar tudo" do Omarchy (e o launcher do Omacale).
+-- submap_universal mantém o bind ativo enquanto o omacast está aberto; o submap
+-- "omacast" é o que faz Super+J/K navegarem nos resultados com o launcher aberto.
+o.rebind("SUPER + A", "omacast launcher", hl.dsp.global("omacast:toggle"), { submap_universal = true })
+hl.define_submap("omacast", function()
+  hl.bind("SUPER + F24", hl.dsp.no_op()) -- a submap precisa de um bind para existir
 end)
-
-hl.on("layer.closed", function(layer)
-  if not is_waystone_layer(layer) then return end
-  waystone_layers = math.max(0, waystone_layers - 1)
-  if waystone_layers == 0 and waystone_esc ~= nil then
-    waystone_esc:remove()
-    waystone_esc = nil
-  end
-end)
+-- Blur atrás do launcher quando os Glassy Windows estiverem ativos.
+hl.layer_rule({ match = { namespace = "^omacast$" }, blur = true, ignore_alpha = 0.3 })
 
 -- ── Omacale ─────────────────────────────────────────────────────────────────
 -- Drawers, painéis e foco da barra do shell Omacale (plugin omacale.bar).
--- SUPER + A substitui o "Selecionar tudo" do Omarchy; os demais estavam livres.
-o.rebind("SUPER + A", "Omacale launcher", "omarchy-shell omacale launcher")
+-- O launcher dele (antes em SUPER + A) foi desativado em favor do omacast;
+-- os demais atalhos continuam livres.
 o.bind("SUPER + D", "Omacale dashboard", "omarchy-shell omacale dashboard")
 o.bind("SUPER + N", "Omacale notifications sidebar", "omarchy-shell omacale sidebar")
 o.bind("SUPER + U", "Omacale quick toggles", "omarchy-shell omacale utilities")
@@ -126,3 +104,28 @@ o.bind("SUPER + ALT + D", "Omacale media", "omarchy-shell omacale dashboardTab m
 o.bind("SUPER + ALT + P", "Omacale performance", "omarchy-shell omacale dashboardTab performance")
 -- Foco da barra: j/k/setas andam, Enter/Space acionam, 1..9 trocam de workspace.
 o.bind("SUPER + CTRL + code:19", "Omacale bar focus", "omarchy-shell omacale barFocus")
+
+-- ── Files (folio) ───────────────────────────────────────────────────────────
+-- O folio é o futuro file manager padrão do Omarchy (substitui o Nautilus na
+-- próxima release). Até lá ele fica como padrão aqui, com o Nautilus instalado
+-- de reserva. SUPER + ALT + SHIFT + F abre no diretório do terminal focado.
+-- Descrições levam o nome do app pra poder filtrar digitando "folio" no menu.
+o.rebind("SUPER + SHIFT + F", "Arquivos (Folio)", { launch = "folio" })
+o.rebind("SUPER + ALT + SHIFT + F", "Arquivos (Folio) na pasta atual", 'setsid uwsm-app -- folio "$(omarchy-cmd-terminal-cwd)"')
+
+-- Readest (leitor de e-books, Flatpak) em SUPER + SHIFT + D.
+o.bind("SUPER + SHIFT + D", "Readest (livros)", { launch = "flatpak run com.bilingify.readest", focus = "^readest$" })
+
+-- ── Nomes de atalhos com o nome do app ─────────────────────────────────────
+-- Só troca a descrição; a ação é idêntica à padrão do Omarchy. Assim digitar
+-- "firefox" ou "hey" no menu de atalhos (Super+;) filtra tudo do app.
+o.rebind("SUPER + SHIFT + RETURN", "Navegador (Firefox)", { omarchy = "browser" })
+o.rebind("SUPER + SHIFT + B", "Navegador (Firefox)", { omarchy = "browser" })
+o.rebind("SUPER + SHIFT + ALT + B", "Navegador privado (Firefox)", { omarchy = "browser --private" })
+o.rebind("SUPER + SHIFT + E", "E-mail (HEY)", { webapp = "https://app.hey.com" })
+o.rebind("SUPER + SHIFT + ALT + E", "Novo e-mail (HEY)", { webapp = "https://app.hey.com/messages/new?display=standalone&new_window=true" })
+o.rebind("SUPER + SHIFT + C", "Calendário (HEY)", { webapp = "https://app.hey.com/calendar/weeks/" })
+
+-- Copia o snippet de recrutador para o clipboard (fallback quando a injeção
+-- de texto longo do SnipExpand falha). Cole com Super+V.
+o.bind("SUPER + SHIFT + R", "Copiar mensagem de recrutador", "snippet-copy ';recruiter'")

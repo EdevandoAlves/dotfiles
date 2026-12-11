@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "vz.tablet-idle",
+  "name": "Tablet Idle Deck",
+  "version": "1.0.0",
+  "author": "vz",
+  "description": "Braun-inspired ambient desk clock, media deck, hardware VU meters, and AI agent quotas exclusively for the TABLET monitor.",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

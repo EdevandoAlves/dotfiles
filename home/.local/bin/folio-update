@@ -1,0 +1,34 @@
+#!/bin/bash
+# Atualiza o folio (Files) a partir do repositório edge do Omarchy.
+# O folio ainda não está no canal stable, então o `omarchy update` não o vê.
+# Quando ele chegar no stable, este script pode ser apagado.
+
+set -euo pipefail
+
+repo="https://pkgs.omarchy.org/edge/x86_64"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+
+curl -fsSLO "$repo/omarchy.db"
+pkg=$(zstd -dc omarchy.db | tar t | grep -m1 '^folio-[0-9][^/]*/$' | sed 's:/$::')
+
+if [[ -z ${pkg:-} ]]; then
+  echo "Não encontrei o pacote folio no repositório edge." >&2
+  exit 1
+fi
+
+new=${pkg#folio-}
+current=$(pacman -Q folio 2>/dev/null | awk '{print $2}') || current=""
+
+if [[ $current == "$new" ]]; then
+  echo "folio já está na versão mais nova do edge ($new)."
+  exit 0
+fi
+
+echo "Instalando $pkg (atual: ${current:-não instalado})…"
+curl -fsSLO "$repo/${pkg}-x86_64.pkg.tar.zst"
+sudo pacman -U --noconfirm "${pkg}-x86_64.pkg.tar.zst"
+
+echo "Pronto: $(pacman -Q folio)"

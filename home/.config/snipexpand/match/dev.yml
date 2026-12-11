@@ -1,0 +1,12 @@
+matches:
+  - triggers: [";code", ";bloco"]
+    label: "Bloco de código"
+    search_terms: [code, fence, markdown]
+    replace: |
+      ```
+      $|$
+      ```
+  - trigger: ";link"
+    label: "Link markdown"
+    search_terms: [md, url]
+    replace: "[$|$]()"

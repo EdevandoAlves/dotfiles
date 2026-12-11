@@ -1,0 +1,70 @@
+#!/bin/bash
+# Interceptor do omarchy-menu-select (fica em ~/.local/bin, que precede
+# /usr/bin no PATH).
+#
+# Quando OMARCHY_APP_SHORTCUTS aponta para um cheat sheet (TSV com
+# icone<TAB>rotulo<TAB>tecla<TAB>comando), injeta essas linhas no menu de
+# atalhos. Ao escolher uma linha injetada, roda o comando da 4a coluna (um
+# notify-send lembrando a tecla) e encerra sem repassar a escolha, para o
+# omarchy-menu-keybindings nao tentar despachar como bind do Hyprland.
+#
+# Sem essa variavel de ambiente, e 100% pass-through para o binario oficial,
+# entao nenhum outro menu do Omarchy e afetado.
+set -u
+
+REAL_SELECT=/usr/bin/omarchy-menu-select
+sheet=${OMARCHY_APP_SHORTCUTS:-}
+
+# Sem cheat sheet (ou em modo --print), comportamento original intacto.
+if [[ -z $sheet || ! -r $sheet || ${1:-} == "--print" || ${1:-} == "-p" ]]; then
+  exec "$REAL_SELECT" "$@"
+fi
+
+rows=()
+declare -A action=()
+# awk nao perde o primeiro campo quando vazio e ja descarta comentarios/linhas
+# malformadas; o TSV usa 3 colunas: tecla<TAB>descricao<TAB>comando.
+# As linhas sao formatadas no mesmo padrao dos binds do menu: tecla com
+# padding de 35 colunas, seta, descricao (por isso teclas em ASCII).
+while IFS=$'\t' read -r combo desc cmd; do
+  [[ -n ${combo:-} && ${combo:0:1} != "#" ]] || continue
+  printf -v label '%-35s → %s' "$combo" "$desc"
+  rows+=("$label")
+  action["$label"]=${cmd:-}
+done < <(awk -F'\t' 'NF == 3 && $1 !~ /^#/ {print}' "$sheet")
+
+base=$(cat)
+# Apps por último, junto dos binds — o menu abre nos binds de sempre e a
+# busca traz os dois mundos (ex.: "folio" mostra abrir + atalhos internos).
+menu_input=$base
+if ((${#rows[@]})); then
+  menu_input+=$'\n'"$(printf '%s\n' "${rows[@]}")"
+fi
+
+# Diagnóstico: loga cada invocação com cheat sheet ativo.
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}"
+printf '%s [%s] args=(%s) binds=%d apps=%d\n' \
+  "$(date '+%F %T')" "$$" "$*" \
+  "$(grep -c . <<<"$base")" "${#rows[@]}" \
+  >> "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-menu-shim.log" 2>/dev/null
+
+# Depuração: OMARCHY_APP_SHORTCUTS_DEBUG=1 mostra as linhas mescladas e sai.
+if [[ ${OMARCHY_APP_SHORTCUTS_DEBUG:-0} == 1 ]]; then
+  printf '%s\n' "$menu_input"
+  exit 0
+fi
+
+selection=$("$REAL_SELECT" "$@" <<<"$menu_input")
+status=$?
+if (( status != 0 )) || [[ -z $selection ]]; then
+  exit $(( status == 0 ? 1 : status ))
+fi
+
+cmd=${action[$selection]-}
+if [[ -n ${cmd:-} ]]; then
+  bash -c "$cmd" &
+  exit 0
+fi
+
+# Linha normal: devolve para o omarchy-menu-keybindings despachar o bind.
+printf '%s\n' "$selection"

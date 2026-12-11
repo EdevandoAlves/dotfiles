@@ -1,0 +1,15 @@
+#!/bin/bash
+# Menu de atalhos (Super+;) com cheat sheet dos apps embutido.
+#
+# Além dos binds do Hyprland, injeta as linhas de
+# ~/.config/omarchy/extensions/app-shortcuts.tsv (atalhos internos de apps
+# como Folio, Tridactyl, Omawrite e Readest). Adicione apps novos editando
+# esse arquivo. Digite o nome do app no menu para filtrar tudo dele.
+#
+# IMPORTANTE: no ambiente de execução dos binds do Hyprland, o
+# /usr/share/omarchy/bin vem ANTES de ~/.local/bin no PATH, e o Omarchy
+# empacota um omarchy-menu-select lá — o que sombrearia nosso interceptor.
+# Colocamos ~/.local/bin na frente para o interceptor valer aqui dentro.
+export PATH="$HOME/.local/bin:$PATH"
+export OMARCHY_APP_SHORTCUTS="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/extensions/app-shortcuts.tsv"
+exec omarchy-menu-keybindings "$@"
