@@ -18,6 +18,20 @@ hl.config({
   },
 })
 
+-- PiP automático (canto inferior direito, 640x360, pinado, sem roubar foco):
+-- mpv aberto via Tridactyl (,m / ;m -> mpv-pip) e Picture-in-Picture do Firefox.
+local pip_rules = {
+  float = true,
+  pin = true,
+  size = { 640, 360 },
+  keep_aspect_ratio = true,
+  border_size = 0,
+  no_initial_focus = true,
+  move = { "(monitor_w-window_w-24)", "(monitor_h-window_h-24)" },
+}
+o.window({ class = "^mpv-pip$" }, pip_rules)
+o.window({ title = "^(Picture.?in.?[Pp]icture|Imagem em imagem)$" }, pip_rules)
+
 -- Opt another application in to Omarchy's standard transparency.
 -- Find its class with: hyprctl clients
 -- o.transparent_window("my-app")

@@ -1,3 +1,4 @@
 -- Extra autostart processes.
--- o.launch_on_start("my-service")
+-- Luz noturna agendada (perfil em ~/.config/hypr/hyprsunset.conf)
+o.launch_on_start("hyprsunset")
 

@@ -1,8 +1,60 @@
 " General Settings
 set configversion 2.0
-set update.lastchecktime 1794441809360
 set newtab https://www.google.com
 set searchengine google
+set smoothscroll true
+set hintchars hjklasdfgyuiopqwertnmzxcvb
+set editorcmd ghostty -e nvim
 
-" For syntax highlighting see https://github.com/tridactyl/vim-tridactyl
+" Navegação estilo Vim (abas em J/K, histórico em H/L, soltar aba em gW)
+bind J tabprev
+bind K tabnext
+bind H back
+bind L forward
+bind gW tabdetach
+
+" Combo mpv PiP (NVDEC na RTX 2060 Super)
+" ,m -> envia a página/live atual pro mpv em PiP
+" ;m -> hints pra escolher qualquer vídeo/link da página e abrir no mpv
+alias mpvpip js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-pip ' + url))
+bind ,m js -p tri.excmds.shellescape(document.location.href).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-pip ' + url))
+bind ;m hint -W mpvpip
+
+" Quickmarks: go<letra> (aba atual) | gn<letra> (nova aba)
+quickmark y https://www.youtube.com
+quickmark g https://github.com
+quickmark m https://mail.google.com
+quickmark c https://chatgpt.com
+quickmark l https://www.linkedin.com
+quickmark d https://docs.google.com
+quickmark i https://br.indeed.com
+quickmark f https://facul.dev
+quickmark e https://memhack.fluency.io
+quickmark r https://roadmap.sh
+quickmark o https://opencode.ai
+quickmark p https://poe2db.tw/us/
+quickmark t https://www.pathofexile.com/trade2/search/poe2
+quickmark n https://poe.ninja/poe2
+quickmark b https://mobalytics.gg/poe-2
+quickmark a https://www.pelando.com.br
+
+" Search URLs: o <atalho> <termo> (aba atual) | t <atalho> <termo> (nova aba)
+set searchurls.poe2 https://poe2db.tw/us/search?q=%s
+set searchurls.yt https://www.youtube.com/results?search_query=%s
+set searchurls.gh https://github.com/search?q=%s
+set searchurls.aw https://wiki.archlinux.org/index.php?search=%s
+set searchurls.mdn https://developer.mozilla.org/en-US/search?q=%s
+set searchurls.java https://www.baeldung.com/?s=%s
+set searchurls.r https://www.reddit.com/search/?q=%s
+set searchurls.rpoe2 https://www.reddit.com/r/PathOfExile2/search/?q=%s&restrict_sr=1
+set searchurls.tr https://translate.google.com/?sl=auto&tl=pt&text=%s&op=translate
+set searchurls.npm https://www.npmjs.com/search?q=%s
+set searchurls.mvn https://central.sonatype.com/search?q=%s
+set searchurls.pelando https://www.pelando.com.br/busca/%s
+
+" Sites com atalhos próprios que conflitam com Vim keys (Shift+Insert pausa em qualquer página)
+blacklistadd https://docs.google.com
+blacklistadd https://excalidraw.com
+blacklistadd https://www.figma.com
+
 " vim: set filetype=tridactyl

@@ -1,0 +1,27 @@
+# Snippets rápidos para Path of Exile 2 (trade/chat).
+# Pode ser pausado/reativado por grupo: snipexpand group toggle games
+matches:
+  - trigger: ";ty"
+    label: "PoE 2 · Obrigado pós-trade"
+    search_terms: [poe2, trade, thanks]
+    replace: "ty gl!"
+
+  - trigger: ";1m"
+    label: "PoE 2 · Aguarde 1 min (no mapa)"
+    search_terms: [poe2, trade, map]
+    replace: "1 min, in map"
+
+  - trigger: ";sold"
+    label: "PoE 2 · Item já vendido"
+    search_terms: [poe2, trade, sold]
+    replace: "sold, sorry"
+
+  - trigger: ";inv"
+    label: "PoE 2 · Pedir invite"
+    search_terms: [poe2, party, trade]
+    replace: "inv pls"
+
+  - trigger: ";ho"
+    label: "PoE 2 · Ir para o hideout"
+    search_terms: [poe2, hideout]
+    replace: "/hideout"

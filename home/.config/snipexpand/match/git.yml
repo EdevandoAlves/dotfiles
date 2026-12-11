@@ -1,4 +1,4 @@
-
+# Conventional Commits e template de PR.
 matches:
   - trigger: ";fix"
     label: "Commit fix"
@@ -9,3 +9,41 @@ matches:
     label: "Commit feat"
     search_terms: [commit, conventional]
     replace: "feat: $|$"
+
+  - trigger: ";refactor"
+    label: "Commit refactor"
+    search_terms: [commit, conventional]
+    replace: "refactor: $|$"
+
+  - trigger: ";chore"
+    label: "Commit chore"
+    search_terms: [commit, conventional]
+    replace: "chore: $|$"
+
+  - trigger: ";docs"
+    label: "Commit docs"
+    search_terms: [commit, conventional]
+    replace: "docs: $|$"
+
+  - trigger: ";test"
+    label: "Commit test"
+    search_terms: [commit, conventional]
+    replace: "test: $|$"
+
+  - trigger: ";perf"
+    label: "Commit perf"
+    search_terms: [commit, conventional]
+    replace: "perf: $|$"
+
+  - trigger: ";pr"
+    label: "Template de Pull Request"
+    search_terms: [pull request, github, template]
+    replace: |
+      ## Resumo
+      - $|$
+
+      ## Alterações
+      -
+
+      ## Como testar
+      -

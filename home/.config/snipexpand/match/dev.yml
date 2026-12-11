@@ -1,3 +1,10 @@
+# Snippets de desenvolvimento (Markdown, Node/TS, Java, SQL).
+global_vars:
+  - name: iso
+    type: date
+    params:
+      format: "%Y-%m-%d"
+
 matches:
   - triggers: [";code", ";bloco"]
     label: "Bloco de código"
@@ -6,7 +13,42 @@ matches:
       ```
       $|$
       ```
+
   - trigger: ";link"
     label: "Link markdown"
     search_terms: [md, url]
     replace: "[$|$]()"
+
+  - trigger: ";todo"
+    label: "TODO datado"
+    search_terms: [todo, comment]
+    replace: "// TODO({{iso}}): $|$"
+
+  - trigger: ";clog"
+    label: "console.log"
+    search_terms: [js, ts, node, debug]
+    replace: "console.log('$|$', );"
+
+  - trigger: ";sout"
+    label: "System.out.println"
+    search_terms: [java, debug, print]
+    replace: "System.out.println(\"$|$\");"
+
+  - trigger: ";sqlsel"
+    label: "SELECT rápido com LIMIT"
+    search_terms: [sql, postgres, query]
+    replace: "SELECT * FROM $|$ LIMIT 20;"
+
+  - trigger: ";check"
+    label: "Item de checklist Markdown"
+    search_terms: [markdown, checkbox, task]
+    replace: "- [ ] $|$"
+
+  - trigger: ";details"
+    label: "Bloco expansível GitHub (<details>)"
+    search_terms: [markdown, github, collapse]
+    replace: |
+      <details>
+      <summary>$|$</summary>
+
+      </details>

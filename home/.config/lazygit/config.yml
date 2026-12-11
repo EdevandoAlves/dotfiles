@@ -1,0 +1,11 @@
+gui:
+  nerdFontsVersion: "3"
+  showRandomTip: false
+  border: rounded
+  sidePanelWidth: 0.28
+
+git:
+  autoFetch: true
+  pagers:
+    - colorArg: always
+      pager: delta --dark --paging=never --side-by-side --line-numbers

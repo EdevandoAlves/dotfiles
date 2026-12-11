@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Alterna modo PiP (float + 640x360 no canto inferior direito + pin) na janela ativa.
+# Com --pin-only: apenas fixa/desfixa (pin) mantendo o tamanho atual.
+set -euo pipefail
+
+mode="${1:-pip}"
+pip_w=640
+pip_h=360
+margin=24
+
+win_json="$(hyprctl activewindow -j)"
+addr="$(jq -r '.address // empty' <<<"$win_json")"
+[[ -n "$addr" ]] || exit 0
+
+floating="$(jq -r '.floating // false' <<<"$win_json")"
+pinned="$(jq -r '.pinned // false' <<<"$win_json")"
+mon_id="$(jq -r '.monitor // 0' <<<"$win_json")"
+win="address:$addr"
+
+if [[ "$mode" == "--pin-only" ]]; then
+  if [[ "$pinned" == "true" ]]; then
+    hyprctl dispatch pin "$win" >/dev/null
+  else
+    [[ "$floating" == "true" ]] || hyprctl dispatch togglefloating "$win" >/dev/null
+    hyprctl dispatch pin "$win" >/dev/null
+    hyprctl dispatch alterzorder "top,$win" >/dev/null
+  fi
+  exit 0
+fi
+
+if [[ "$pinned" == "true" ]]; then
+  hyprctl dispatch pin "$win" >/dev/null
+  [[ "$floating" == "true" ]] && hyprctl dispatch togglefloating "$win" >/dev/null
+  exit 0
+fi
+
+read -r mon_x mon_y mon_w mon_h < <(
+  hyprctl monitors -j | jq -r --argjson id "$mon_id" '
+    (.[] | select(.id == $id)) // .[0]
+    | "\(.x) \(.y) \((.width / .scale) | floor) \((.height / .scale) | floor)"
+  '
+)
+
+target_x=$(( mon_x + mon_w - pip_w - margin ))
+target_y=$(( mon_y + mon_h - pip_h - margin ))
+
+[[ "$floating" == "true" ]] || hyprctl dispatch togglefloating "$win" >/dev/null
+hyprctl --batch \
+  "dispatch resizewindowpixel exact $pip_w $pip_h,$win ; dispatch movewindowpixel exact $target_x $target_y,$win ; dispatch pin $win ; dispatch alterzorder top,$win" >/dev/null

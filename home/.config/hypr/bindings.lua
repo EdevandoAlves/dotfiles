@@ -129,3 +129,7 @@ o.rebind("SUPER + SHIFT + C", "Calendário (HEY)", { webapp = "https://app.hey.c
 -- Copia o snippet de recrutador para o clipboard (fallback quando a injeção
 -- de texto longo do SnipExpand falha). Cole com Super+V.
 o.bind("SUPER + SHIFT + R", "Copiar mensagem de recrutador", "snippet-copy ';recruiter'")
+
+-- PiP manual (float + 640x360 no canto inferior direito + pin) e pin puro.
+o.bind("SUPER + P", "PiP manual (float + pin no canto)", "hypr-pip-toggle")
+o.bind("SUPER + ALT + T", "Fixar janela em todos os workspaces (pin)", "hypr-pip-toggle --pin-only")

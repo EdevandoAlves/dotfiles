@@ -1,0 +1,35 @@
+# Datas e horários dinâmicos (SnipExpand type: date).
+global_vars:
+  - name: data_br
+    type: date
+    params:
+      format: "%d/%m/%Y"
+  - name: data_iso
+    type: date
+    params:
+      format: "%Y-%m-%d"
+  - name: hora_now
+    type: date
+    params:
+      format: "%H:%M"
+
+matches:
+  - trigger: ";data"
+    label: "Data (DD/MM/YYYY)"
+    search_terms: [date, hoje, data]
+    replace: "{{data_br}}"
+
+  - trigger: ";iso"
+    label: "Data ISO (YYYY-MM-DD)"
+    search_terms: [date, iso, data]
+    replace: "{{data_iso}}"
+
+  - trigger: ";hora"
+    label: "Hora atual (HH:MM)"
+    search_terms: [time, hora, agora]
+    replace: "{{hora_now}}"
+
+  - trigger: ";ts"
+    label: "Timestamp (YYYY-MM-DD HH:MM)"
+    search_terms: [timestamp, datetime, log]
+    replace: "{{data_iso}} {{hora_now}}"
