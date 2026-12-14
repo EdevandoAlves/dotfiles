@@ -1,0 +1,106 @@
+" ══════════════════════════════════════════════════════════════════════
+"  Tridactyl — ~/.config/tridactyl/tridactylrc
+"
+"  Aplicar mudanças: :source   (ou reiniciar o Firefox)
+"  Ajuda: :help <comando>   •   Todos os atalhos padrão: :help
+"
+"  O editor externo (Ctrl+I) e o mpv exigem o native messenger (:native).
+" ══════════════════════════════════════════════════════════════════════
+
+" ── Editor externo ────────────────────────────────────────────────────
+" Ctrl+I num campo de texto abre o conteúdo no nvim; ao salvar/sair (:wq)
+" o texto volta pro navegador. O %f é o arquivo temporário.
+set editorcmd ghostty -e nvim %f
+bind <C-i> editor
+
+" ── Área de transferência ─────────────────────────────────────────────
+" Padrões que já existem: yy copia a URL da aba, p abre o clipboard na
+" aba atual, P abre em nova aba. Adicionei:
+bind yc clipboard yankcanon     " copia a URL canônica (sem tracking/#fragmento)
+bind yi hint -y                 " copia o destino de um link via hint
+
+" ── Combo mpv (NVDEC na RTX 2060 Super — ~70 MB RAM vs ~1.4 GB Firefox)
+" ,m / ;m -> abre vídeo/live no mpv em tela normal (f = fullscreen, SUPER+P = PiP)
+" ,p / ;p -> abre vídeo/live no mpv já em PiP 640x360 no canto (pinado)
+" ,a      -> toca só o áudio (~25 MB RAM, 0% GPU — música/podcast)
+command mpvopen js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --normal ' + url))
+command mpvpip js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --pip ' + url))
+command mpvaudio js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --audio ' + url))
+bind ,m composite get_current_url | mpvopen
+bind ;m hint -W mpvopen
+bind ,p composite get_current_url | mpvpip
+bind ;p hint -W mpvpip
+bind ,a composite get_current_url | mpvaudio
+
+" ── Quickmarks ────────────────────────────────────────────────────────
+" go+letra abre na aba atual · gn+letra em nova aba · gw+letra em janela.
+" Para salvar um novo: navegue até o site e pressione M+letra.
+quickmark h https://app.hey.com
+quickmark y https://www.youtube.com
+quickmark c https://chatgpt.com
+quickmark x https://x.com
+quickmark g https://github.com
+quickmark m https://mail.google.com
+quickmark l https://www.linkedin.com
+quickmark d https://docs.google.com
+quickmark i https://br.indeed.com
+quickmark f https://facul.dev
+quickmark e https://memhack.fluency.io
+quickmark r https://roadmap.sh
+quickmark o https://opencode.ai
+quickmark p https://poe2db.tw/us/
+quickmark t https://www.pathofexile.com/trade2/search/poe2
+quickmark n https://poe.ninja/poe2
+quickmark b https://mobalytics.gg/poe-2
+quickmark a https://www.pelando.com.br
+
+" ── Hints na home row ─────────────────────────────────────────────────
+" Os hints do f aparecem com estas letras (menos deslocamento da mão).
+set hintchars asdfghjkl
+
+" ── Buscas diretas ────────────────────────────────────────────────────
+" No modo open (o) ou tabopen (t), prefixe a busca. Ex.: "t poe2 cyclone".
+searchurl gh https://github.com/search?q=%s
+searchurl yt https://www.youtube.com/results?search_query=%s
+searchurl dd https://duckduckgo.com/?q=%s
+searchurl aw https://wiki.archlinux.org/index.php?search=%s
+searchurl so https://stackoverflow.com/search?q=%s
+searchurl poe2 https://poe2db.tw/us/search?q=%s
+searchurl mdn https://developer.mozilla.org/en-US/search?q=%s
+searchurl java https://www.baeldung.com/?s=%s
+searchurl r https://www.reddit.com/search/?q=%s
+searchurl rpoe2 https://www.reddit.com/r/PathOfExile2/search/?q=%s&restrict_sr=1
+searchurl tr https://translate.google.com/?sl=auto&tl=pt&text=%s&op=translate
+searchurl npm https://www.npmjs.com/search?q=%s
+searchurl mvn https://central.sonatype.com/search?q=%s
+searchurl pelando https://www.pelando.com.br/busca/%s
+" Motor padrão do o/t e página de nova aba:
+set searchengine google
+set newtab https://www.google.com
+
+" ── Gestão de abas & histórico ────────────────────────────────────────
+" Padrões úteis que já existem: d fecha, u reabre, gt/gT e J/K navegam,
+" gx0/gx$ fecham tudo à esquerda/direita.
+bind H back
+bind L forward
+bind <A-p> pin                  " fixar/desfixar aba atual
+bind <A-m> mute                 " silenciar/ativar áudio da aba
+bind <A-y> tabduplicate         " duplicar aba
+bind <A-x> tabclosealltoright   " fechar todas as abas à direita
+bind <A-n> tabdetach            " mover aba para uma nova janela
+
+" ── Blacklist ─────────────────────────────────────────────────────────
+" O Tridactyl fica inativo nesses sites (adicione mais com :blacklistadd).
+blacklistadd docs.google.com
+blacklistadd notion.so
+blacklistadd excalidraw.com
+blacklistadd figma.com
+
+" ── Rolagem ───────────────────────────────────────────────────────────
+set smoothscroll true
+" Rolagem um pouco mais rápida que o padrão (0.5 → 0.7 de página):
+bind <C-d> scrollpage 0.7
+bind <C-u> scrollpage -0.7
+
+" ── Tela cheia ────────────────────────────────────────────────────────
+bind <F11> fullscreen

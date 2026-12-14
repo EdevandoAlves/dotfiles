@@ -23,6 +23,8 @@ if [[ -z "$url" ]]; then
   exit 1
 fi
 
+LOG_FILE="/tmp/mpv-play.log"
+
 case "$mode" in
   pip)
     command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv PiP (NVDEC)" "Abrindo no canto (640x360)..."
@@ -30,7 +32,7 @@ case "$mode" in
       --wayland-app-id=mpv-pip \
       --force-window=immediate \
       --no-terminal \
-      "$url" >/dev/null 2>&1 </dev/null &
+      "$url" >"$LOG_FILE" 2>&1 </dev/null &
     ;;
   audio)
     command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv Áudio" "Tocando só áudio (~25 MB RAM)..."
@@ -38,13 +40,13 @@ case "$mode" in
       --no-video \
       --force-window=no \
       --no-terminal \
-      "$url" >/dev/null 2>&1 </dev/null &
+      "$url" >"$LOG_FILE" 2>&1 </dev/null &
     ;;
   normal|*)
     command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv (NVDEC)" "Abrindo vídeo na GPU (~70 MB RAM)..."
     setsid /usr/bin/mpv \
       --force-window=immediate \
       --no-terminal \
-      "$url" >/dev/null 2>&1 </dev/null &
+      "$url" >"$LOG_FILE" 2>&1 </dev/null &
     ;;
 esac
