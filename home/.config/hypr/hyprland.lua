@@ -31,3 +31,6 @@ require("default.hypr.toggles")
 
 -- Screenshots (Omasnap) salvos no HD /data, não em ~/Pictures
 hl.env("OMASNAP_SCREENSHOT_DIR", "/data/midia/fotos/screenshots")
+
+-- Firefox + libva-nvidia-driver (NVDEC): libera o processo RDD para acessar /dev/nvidia*
+hl.env("MOZ_DISABLE_RDD_SANDBOX", "1")
