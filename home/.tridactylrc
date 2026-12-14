@@ -13,12 +13,17 @@ bind H back
 bind L forward
 bind gW tabdetach
 
-" Combo mpv PiP (NVDEC na RTX 2060 Super)
-" ,m -> envia a página/live atual pro mpv em PiP
-" ;m -> hints pra escolher qualquer vídeo/link da página e abrir no mpv
-alias mpvpip js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-pip ' + url))
-bind ,m js -p tri.excmds.shellescape(document.location.href).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-pip ' + url))
-bind ;m hint -W mpvpip
+" Combo mpv (NVDEC na RTX 2060 Super — ~70 MB RAM vs ~1.4 GB no Firefox)
+" ,m / ;m -> abre no mpv em janela normal (ocupa o workspace; f = tela cheia, SUPER+P = PiP)
+" ,p / ;p -> abre no mpv já em PiP 640x360 no canto (pinado em todos workspaces)
+" ,a      -> abre só o áudio (~25 MB RAM, 0% GPU — ótimo pra música/podcast)
+alias mpvopen js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --normal ' + url))
+alias mpvpip js -p tri.excmds.shellescape(JS_ARG).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --pip ' + url))
+bind ,m js -p tri.excmds.shellescape(document.location.href).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --normal ' + url))
+bind ;m hint -W mpvopen
+bind ,p js -p tri.excmds.shellescape(document.location.href).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --pip ' + url))
+bind ;p hint -W mpvpip
+bind ,a js -p tri.excmds.shellescape(document.location.href).then(url => tri.excmds.exclaim_quiet('/home/vz/.local/bin/mpv-play --audio ' + url))
 
 " Quickmarks: go<letra> (aba atual) | gn<letra> (nova aba)
 quickmark y https://www.youtube.com

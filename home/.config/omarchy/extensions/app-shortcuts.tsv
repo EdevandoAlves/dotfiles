@@ -48,8 +48,11 @@ r / R	Tridactyl · Recarregar (R sem cache)	notify-send 'Tridactyl · Recarregar
 J / K	Tridactyl · Aba anterior / próxima	notify-send 'Tridactyl · Aba anterior / próxima' 'Tecla: J / K'
 H / L	Tridactyl · Voltar / avançar histórico	notify-send 'Tridactyl · Voltar / avançar histórico' 'Tecla: H / L'
 gW	Tridactyl · Soltar aba em nova janela	notify-send 'Tridactyl · Soltar aba em nova janela' 'Tecla: gW'
-,m	Tridactyl · Abrir página/live atual no mpv PiP	notify-send 'Tridactyl · Abrir no mpv PiP (NVDEC)' 'Tecla: ,m'
-;m	Tridactyl · Hint p/ abrir link no mpv PiP	notify-send 'Tridactyl · Hint p/ mpv PiP (NVDEC)' 'Tecla: ;m'
+,m	Tridactyl · Abrir vídeo/live atual no mpv (tela grande)	notify-send 'Tridactyl · mpv tela grande (NVDEC)' 'Tecla: ,m (f = fullscreen, SUPER+P = PiP)'
+;m	Tridactyl · Hint p/ abrir link no mpv (tela grande)	notify-send 'Tridactyl · Hint mpv tela grande' 'Tecla: ;m'
+,p	Tridactyl · Abrir vídeo/live atual no mpv PiP (canto)	notify-send 'Tridactyl · mpv PiP 640x360' 'Tecla: ,p'
+;p	Tridactyl · Hint p/ abrir link no mpv PiP (canto)	notify-send 'Tridactyl · Hint mpv PiP' 'Tecla: ;p'
+,a	Tridactyl · Tocar só áudio no mpv (~25 MB RAM)	notify-send 'Tridactyl · mpv só áudio' 'Tecla: ,a'
 t poe2 / yt / gh / aw / tr	Tridactyl · Busca rápida (nova aba)	notify-send 'Tridactyl · Search URLs' 'poe2, yt, gh, aw, mdn, java, r, rpoe2, tr, npm, mvn, pelando'
 gn + y/g/m/c/l/p/t/n/b	Tridactyl · Quickmarks (nova aba)	notify-send 'Tridactyl · Quickmarks' 'y=YT g=GH m=Gmail c=GPT l=LI p=PoE2DB t=Trade n=Ninja b=Mobalytics'
 # ── mpv (vídeo/live na GPU NVDEC) ──

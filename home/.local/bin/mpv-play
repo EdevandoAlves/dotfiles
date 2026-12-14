@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Abre vídeo/live/música no mpv com NVDEC (RTX 2060 Super) e consumo mínimo de RAM.
+# Uso:
+#   mpv-play [--normal | --pip | --audio] [URL]
+# Se URL for omitida, lê do clipboard (wl-paste).
+set -euo pipefail
+
+mode="normal"
+case "${1:-}" in
+  --normal|--pip|--audio)
+    mode="${1#--}"
+    shift
+    ;;
+esac
+
+url="${1:-}"
+if [[ -z "$url" ]] && command -v wl-paste >/dev/null 2>&1; then
+  url="$(wl-paste --no-newline 2>/dev/null || true)"
+fi
+
+if [[ -z "$url" ]]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send -u low "mpv" "Nenhuma URL informada"
+  exit 1
+fi
+
+case "$mode" in
+  pip)
+    command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv PiP (NVDEC)" "Abrindo no canto (640x360)..."
+    setsid /usr/bin/mpv \
+      --wayland-app-id=mpv-pip \
+      --force-window=immediate \
+      --no-terminal \
+      "$url" >/dev/null 2>&1 </dev/null &
+    ;;
+  audio)
+    command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv Áudio" "Tocando só áudio (~25 MB RAM)..."
+    setsid /usr/bin/mpv \
+      --no-video \
+      --force-window=no \
+      --no-terminal \
+      "$url" >/dev/null 2>&1 </dev/null &
+    ;;
+  normal|*)
+    command -v notify-send >/dev/null 2>&1 && notify-send -u low -t 2500 "mpv (NVDEC)" "Abrindo vídeo na GPU (~70 MB RAM)..."
+    setsid /usr/bin/mpv \
+      --force-window=immediate \
+      --no-terminal \
+      "$url" >/dev/null 2>&1 </dev/null &
+    ;;
+esac
